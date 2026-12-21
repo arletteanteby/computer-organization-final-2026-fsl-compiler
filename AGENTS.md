@@ -1,0 +1,52 @@
+# FSL compiler repository instructions
+
+## Before modifying code
+
+- Read `README.md` and `docs/ARCHITECTURE.md` and consult the professor's assignment specification when available. The assignment takes precedence over our planning notes.
+- Inspect the current repository, existing implementation, and Git status first. Do not replace an existing working implementation blindly.
+- Explain intended changes and tradeoffs before implementing unfamiliar or consequential algorithms.
+
+## Learning and collaboration
+
+- Explain the purpose of each new module before implementing it.
+- Explain important data structures, memory ownership and algorithmic complexity.
+- Prefer readable implementations that the student can independently reproduce and explain.
+- When multiple reasonable approaches exist, present the tradeoffs before selecting a consequential design.
+- Avoid implementing multiple milestones in a single request unless explicitly instructed.
+- At the end of each milestone, provide a short walkthrough of the implementation and its tests.
+- Before implementing a significant departure from `docs/ARCHITECTURE.md`, discuss it with Arlette. Explain the proposed change, why it would help and which modules or tests it would affect. Wait for her approval before proceeding.
+
+## Non-negotiable constraints
+
+- Use portable C11 and standard-library functionality. No Lex, Flex, Yacc, Bison, external regular expression libraries, or existing compiler/state-machine generators.
+- Do not modify the supplied simulator. Preserve its exact output contract, deterministic BFS numbering and 100-transition limit.
+- Preserve source locations and report clear diagnostics. Validate before publishing any of the four output files.
+- Keep modules independent, functions understandable, and code readable enough that Arlette can explain every part in the presentation.
+- Do not add dead code elimination, a full bytecode VM, or unapproved optional optimizations or features.
+- Keep flags or syntax for extensions backward compatible with the required language. Run the baseline tests after each extension.
+
+## Extension scope
+
+- Implement required FSL first. Then work through named constants, compound assignment, increment/decrement and additional arithmetic in the order documented in `docs/ARCHITECTURE.md`.
+- Resolve constants during compilation. Normalize register update shorthands into ordinary assignments after type checking. Preserve the original source location and apply the same wrapping rules as an explicit assignment.
+- Add `*`, `/`, `%` and their compound forms at milestone 11. Use checked arithmetic, preserve short-circuit evaluation and wrap only at assignment. Do not assume the two shorthand features count separately for grading.
+- Defer execution tracing, Graphviz execution path highlighting, source-level tracing, reachability assertions, `else if` and `switch` until explicitly requested. Preserve source locations, BFS parent links and the distinction between exploration and the actual run.
+
+## Implementation and verification
+
+- Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository. If a local copy of the assignment is available, consult it and keep it out of version control.
+- Follow the ownership rules in `docs/ARCHITECTURE.md`. Document who frees each allocation and what happens if allocation fails. Avoid pointers into arrays that can move during growth.
+- Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Defer arenas, hashing and DFA minimization.
+- For each milestone, explain the design, implement one component, run focused tests, fix failures, walk through the result with Arlette, then rerun the relevant regression suite before proposing a commit.
+- Use C unit tests and shell integration tests. Check exact output, simulator compatibility, error cases and preservation of existing outputs. If Ada or the simulator is unavailable, identify the checks still outstanding.
+
+## Development workflow
+
+- Use one active topic branch at a time, starting from current `main`. Suggested names include `chore/setup`, `feature/lexer` and `feature/parser`. Keep commits small and descriptive, using prefixes such as `build:`, `feat:`, `test:`, `fix:`, `docs:` and `refactor:`.
+- Review changes before merging and preserve individual commits. Only merge when requested.
+
+- Prefer small changes with focused tests and explicit edge cases; test each module independently when possible.
+- Report actual verification commands and results; never claim a test passed if it was not run.
+- Keep planning docs current when the student approves a design change.
+- Do not commit, push, publish the repository, or change its visibility without explicit user instruction. Never commit credentials, personal tokens, local temporary build outputs or unrelated files.
+- Explain what changed, why, and what remains uncertain after each milestone.
