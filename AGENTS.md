@@ -2,7 +2,10 @@
 
 ## Before modifying code
 
-- Read `README.md` and `docs/ARCHITECTURE.md` and consult the professor's assignment specification when available. The assignment takes precedence over our planning notes.
+- Before implementing each milestone, read `reference/ASSIGNMENT.md` from the compiler repository root. Compare the relevant requirements and examples with `README.md` and `docs/ARCHITECTURE.md`.
+- The professor's original assignment takes precedence. Flag any discrepancy to Arlette before implementing the affected behavior. Identify the conflicting requirements and discuss the proposed resolution.
+- If the assignment is missing, tell Arlette which requirements remain unverified and ask for the local copy. Continue independent work that does not depend on those requirements.
+- Keep `reference/ASSIGNMENT.md` local. Check that Git ignores it before staging changes. Never force-add or publish the assignment.
 - Inspect the current repository, existing implementation, and Git status first. Do not replace an existing working implementation blindly.
 - Explain intended changes and tradeoffs before implementing unfamiliar or consequential algorithms.
 
@@ -44,7 +47,7 @@ The [professor's simulator](https://github.com/ashamash/fsm) is a separate Git r
 
 ## Implementation and verification
 
-- Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository. If a local copy of the assignment is available, consult it and keep it out of version control.
+- Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository.
 - Follow the ownership rules in `docs/ARCHITECTURE.md`. Document who frees each allocation and what happens if allocation fails. Avoid pointers into arrays that can move during growth.
 - Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Defer arenas, hashing and DFA minimization.
 - For each milestone, explain the design, implement one component, run focused tests, fix failures, walk through the result with Arlette, then rerun the relevant regression suite before proposing a commit.
