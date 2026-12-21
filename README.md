@@ -34,7 +34,7 @@ The compiler will produce `<machine>.fsm`, `<machine>.inputs`, `<machine>.map`, 
 
 ## First milestone
 
-Keep the supplied simulator in a sibling directory. Run `make` and `make test` there first. In this repository, start with a Makefile and a small test harness. These targets are planned and become available during implementation.
+Keep the supplied simulator in a sibling directory. Run `make` and `make test` there first. This repository has a setup-stage Makefile and a small test harness. Compiler build targets will become available when source is added; currently they report that the build is unavailable. See [testing instructions](docs/TESTING.md) for the checks available now.
 
 | Target | Purpose |
 |---|---|
@@ -44,6 +44,7 @@ Keep the supplied simulator in a sibling directory. Run `make` and `make test` t
 | `make debug` | Build with debugging symbols |
 | `make sanitize` | Build with address and undefined-behavior checks where supported |
 | `make check` | Build, run the regression suite and check simulator compatibility |
+| `make simulator-check` | Check the supplied simulator's turnstile fixture |
 
 ## Development
 
