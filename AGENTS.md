@@ -32,6 +32,16 @@
 - Add `*`, `/`, `%` and their compound forms at milestone 11. Use checked arithmetic, preserve short-circuit evaluation and wrap only at assignment. Do not assume the two shorthand features count separately for grading.
 - Defer execution tracing, Graphviz execution path highlighting, source-level tracing, reachability assertions, `else if` and `switch` until explicitly requested. Preserve source locations, BFS parent links and the distinction between exploration and the actual run.
 
+## Reference simulator
+
+The [professor's simulator](https://github.com/ashamash/fsm) is a separate Git repository. Resolve these paths from the compiler repository root, even when both folders are open in VS Code.
+
+- Read `../fsm/README.md` for usage, inspect `../fsm/fsm.c` for behavior and consult `../fsm/tests/` for compatibility cases.
+- Build with `make -C ../fsm` and run the supplied suite with `make -C ../fsm test`.
+- Run `../fsm/fsm <machine>.fsm <machine>.inputs` with the generated file paths. Compare the simulator's final state with the compiler's expected state and the corresponding entry in the generated map.
+- Keep the Makefile defaults configurable with `FSM_DIR ?= ../fsm` and `FSM_BIN ?= $(FSM_DIR)/fsm`. Honor overrides in integration tests. If the simulator is unavailable, report which checks could not run.
+- Keep the professor's files unchanged. Do not copy, stage or commit simulator sources, binaries or tests in the compiler repository.
+
 ## Implementation and verification
 
 - Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository. If a local copy of the assignment is available, consult it and keep it out of version control.
