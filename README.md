@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-This plan describes the intended compiler. Build the required language and verify simulator compatibility before adding extensions. The commands below describe the target interface.
+The lexer is implemented and has independent unit tests. The rest of the compiler is planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
 
 ## Planned extensions
 
@@ -41,6 +41,7 @@ Keep the supplied simulator in a sibling directory. Run `make` and `make test` t
 | `make` | Build `fslc` with the system C compiler |
 | `make clean` | Remove only project build products |
 | `make test` | Run C unit tests and shell integration tests |
+| `make test-sanitize` | Run lexer unit tests with supported sanitizers |
 | `make debug` | Build with debugging symbols |
 | `make sanitize` | Build with address and undefined-behavior checks where supported |
 | `make check` | Build, run the regression suite and check simulator compatibility |

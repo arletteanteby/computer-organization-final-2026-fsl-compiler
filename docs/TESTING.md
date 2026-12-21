@@ -1,9 +1,11 @@
 # Testing
 
-Milestone one establishes the test entry points. No FSL compiler or compiler
-tests exist yet; `make test` reports that explicitly.
+The lexer is implemented and tested independently. The complete `fslc`
+compiler does not exist yet.
 
-- `make test` runs the compiler test harness.
+- `make test` builds and runs the lexer C unit tests through the test harness.
+- `make test-sanitize` runs the lexer tests with address and undefined-behavior
+  sanitizers, where supported. Its binary is separate from the normal tests.
 - `make simulator-check` runs the supplied simulator's turnstile fixture and
   verifies its final state. The default simulator location is `../fsm`.
 - `make check` runs both checks. It cannot build a compiler until source exists.

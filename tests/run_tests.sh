@@ -1,5 +1,5 @@
 #!/bin/sh
-# Add compiler unit and integration tests here as their modules are implemented.
+# Run compiler unit and integration tests as their modules are implemented.
 set -eu
 
-printf '%s\n' 'No compiler tests exist yet; none were run.'
+./build/test/test_lexer
