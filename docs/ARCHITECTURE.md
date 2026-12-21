@@ -29,6 +29,51 @@ FSL source -> scanner -> tokens -> recursive descent parser -> AST
 
 Shared diagnostics span all stages. Use the original syntax/locations to explain errors and source traces even after normalization. No output before all mandatory validation succeeds.
 
+## Lexical rules and open decisions
+
+The professor's assignment is the authority for required FSL. The scanner
+must recognize the required keywords `machine`, `reg`, `bool`, `match`, `on`,
+`if`, `else`, `run`, `repeat`, `assert`, and `final`, and Boolean literals
+`true` and `false`. It must distinguish names and whole numbers, preserve
+newlines, skip `#` comments through the end of the line, and recognize
+quoted run strings and slash-delimited match patterns. Required punctuation
+includes `:`, `..`, `=`, `{`, `}`, `(`, `)`, and `;`; expression operators
+are `+`, `-`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, and `!`.
+Recognize longer punctuation and operators before their shorter prefixes.
+Pattern syntax is validated by the regex module; the scanner reports an
+unterminated pattern. Additional arithmetic and update operators are later
+extensions, not required baseline grammar.
+
+The following project choices and interpretations are collected for professor
+confirmation in the local, ignored `reference/LEXER_QUESTIONS.md` file.
+Identifiers begin with an ASCII letter (`A`–`Z` or `a`–`z`) or underscore,
+followed by zero or more ASCII letters, digits (`0`–`9`), or underscores.
+For example, `door_locked` and `count2` are identifiers, while `2count` is not
+a single identifier.
+Identifiers and keywords are case-sensitive: `count` and `Count` are distinct,
+and `machine` is a keyword while `Machine` is an identifier.
+The lowercase required keywords and Boolean literals listed above are reserved
+and cannot be used as identifiers. With case sensitivity, `If` remains a valid
+identifier.
+Run strings do not support escape sequences. A backslash or any other
+character outside lowercase `a`–`z` in a run string is an error. An empty
+run string (`""`) is a valid run item and contributes
+zero input letters without a warning. A run containing only empty strings
+finishes in the initial state, produces an empty `.inputs` file, and evaluates
+final assertions against the initial configuration.
+
+Follow the assignment's first-line requirement strictly: `machine NAME` must
+appear on the first physical line, so leading blank lines and comment-only
+lines are not allowed. Comments and blank lines may appear after that line.
+
+Use `machine NAME` as the base of all four output filenames, in the source
+file's directory. The assignment's general instructions illustrate filenames
+matching the source filename, but its explicit language description says the
+machine name supplies the filenames. For example, `examples/example.fsl`
+containing `machine turnstile` produces `examples/turnstile.fsm`,
+`examples/turnstile.inputs`, `examples/turnstile.map`, and
+`examples/turnstile.dot`.
+
 | Module (proposed filename) | Responsibility |
 |---|---|
 | `main.c` | CLI, orchestration, cleanup, exit status |
@@ -93,7 +138,7 @@ For each state in discovery order, for each alphabet letter in sorted order: cop
 
 ## Matcher and run behavior
 
-Use the alphabet derived from literal letters in handlers, run items and patterns. Our working interpretation is that `.` matches any member of that alphabet. Confirm with the professor whether the wildcard itself introduces all 26 letters. Keep alphabet construction in one place so either rule can be tested.
+Use the alphabet derived from literal letters in handlers, run items and patterns. The chosen interpretation is that `.` matches any member of this statically derived alphabet and does not introduce letters itself. Confirm this interpretation with the professor. Keep alphabet construction in one place so either rule can be tested.
 
 Initialize each matcher from its DFA start state, including acceptance of the empty string for patterns such as `a*`. Advance every matcher even if a letter has no ordinary handler. Include its internal state ID in configuration comparisons. After BFS, follow the generated transition table for the actual run and evaluate assertions against its final configuration. Test repeated visits independently of BFS discovery paths.
 
@@ -143,6 +188,8 @@ Keep the following features outside the initial milestones. The existing module 
 3. Test invalid programs in empty and prepopulated directories. Check nonzero status, meaningful diagnostics, source lines, no new outputs and unchanged existing files. Exercise exactly 100 and more than 100 transitions.
 4. Compare shorthand and folded programs with explicit equivalents. Cover guarded division, negative remainders, nonzero register lower bounds and regex delimiters next to arithmetic. Run the baseline suite after every extension.
 5. Run supported sanitizer checks and repeat build, tests and simulator checks on Ada. Record actual results and outstanding checks.
+6. Compile a source whose filename differs from its machine name, and verify
+   that all four output filenames use the machine name in the source directory.
 
 ## Milestones (proposed order)
 

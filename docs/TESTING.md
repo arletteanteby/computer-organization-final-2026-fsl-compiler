@@ -20,6 +20,10 @@ executable. The simulator stays outside this repository. Once the compiler can
 generate output, integration tests will also compare the simulator's final
 state with the generated map and expected result.
 
+When output generation is implemented, include an integration test that
+compiles `example.fsl` containing `machine turnstile` and verifies that all
+four outputs are named `turnstile.*` in the source file's directory.
+
 `make`, `make debug`, and `make sanitize` intentionally report that no compiler
 build exists yet. `make clean` removes the project's `build/` directory only.
 When source is added, normal, debug, and supported sanitizer builds will use
