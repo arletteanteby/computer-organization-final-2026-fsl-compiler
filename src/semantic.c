@@ -1,0 +1,193 @@
+#include "semantic.h"
+#include "evaluator.h"
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { const char *source; SemanticProgram *program; SemanticError *error; int failed; } Check;
+
+static Token location(const AstNode *n)
+{
+    if (n->kind == AST_NAME || n->kind == AST_NUMBER || n->kind == AST_BOOLEAN ||
+        n->kind == AST_PATTERN || n->kind == AST_STRING) return n->as.text;
+    if (n->kind == AST_BINARY || n->kind == AST_UNARY) return n->as.op;
+    if (n->kind == AST_REGISTER) return n->as.reg.location;
+    return n->as.location;
+}
+
+static int fail(Check *c, const AstNode *n, const char *message)
+{
+    Token t = location(n);
+    if (!c->failed) { c->error->line = t.line; c->error->column = t.column; c->error->message = message; }
+    c->failed = 1;
+    return 0;
+}
+
+static int number(Check *c, const AstNode *n, int64_t *value)
+{
+    size_t i; uint64_t result = 0; Token t = n->as.text;
+    for (i = 0; i < t.length; i++) {
+        unsigned digit = (unsigned)(c->source[t.offset + i] - '0');
+        if (result > ((uint64_t)INT64_MAX - digit) / 10)
+            return fail(c, n, "integer literal is too large");
+        result = result * 10 + digit;
+    }
+    *value = (int64_t)result;
+    return 1;
+}
+
+static int same_name(Check *c, Token a, Token b)
+{
+    return a.length == b.length && memcmp(c->source + a.offset, c->source + b.offset, a.length) == 0;
+}
+
+static int resolve(Check *c, AstNode *n)
+{
+    size_t i;
+    for (i = 0; i < c->program->count; i++) {
+        if (same_name(c, n->as.text, c->program->registers[i].name)) {
+            n->register_id = i; n->value_type = c->program->registers[i].type; return 1;
+        }
+    }
+    return fail(c, n, "undeclared register");
+}
+
+static int check_expr(Check *c, AstNode *n)
+{
+    AstNode *left = n->first_child, *right;
+    TokenKind op;
+    int64_t ignored;
+    if (n->kind == AST_NAME) return resolve(c, n);
+    if (n->kind == AST_NUMBER) { n->value_type = VALUE_INTEGER; return number(c, n, &ignored); }
+    if (n->kind == AST_BOOLEAN) { n->value_type = VALUE_BOOLEAN; return 1; }
+    if (n->kind == AST_UNARY) {
+        if (!check_expr(c, left)) return 0;
+        if (left->value_type != VALUE_BOOLEAN) return fail(c, n, "'!' requires a Boolean operand");
+        n->value_type = VALUE_BOOLEAN; return 1;
+    }
+    if (n->kind != AST_BINARY) return fail(c, n, "expected expression");
+    right = left->next_sibling;
+    if (!check_expr(c, left) || !check_expr(c, right)) return 0;
+    op = n->as.op.kind;
+    if (op == TOK_AND || op == TOK_OR) {
+        if (left->value_type != VALUE_BOOLEAN || right->value_type != VALUE_BOOLEAN)
+            return fail(c, n, "logical operators require Boolean operands");
+        n->value_type = VALUE_BOOLEAN;
+    } else if (op == TOK_EQUAL || op == TOK_NOT_EQUAL) {
+        if (left->value_type != right->value_type) return fail(c, n, "equality operands must have the same type");
+        n->value_type = VALUE_BOOLEAN;
+    } else {
+        if (left->value_type != VALUE_INTEGER || right->value_type != VALUE_INTEGER)
+            return fail(c, n, "arithmetic and ordering require integer operands");
+        n->value_type = (op == TOK_PLUS || op == TOK_MINUS) ? VALUE_INTEGER : VALUE_BOOLEAN;
+    }
+    return 1;
+}
+
+static int constant_expr(const AstNode *n)
+{
+    const AstNode *child;
+    if (n->kind == AST_NAME) return 0;
+    for (child = n->first_child; child; child = child->next_sibling)
+        if (!constant_expr(child)) return 0;
+    return 1;
+}
+
+static int check_block(Check *c, AstNode *block)
+{
+    AstNode *s;
+    for (s = block->first_child; s; s = s->next_sibling) {
+        AstNode *first = s->first_child;
+        if (s->kind == AST_ASSIGN) {
+            AstNode *expr = first->next_sibling;
+            if (!resolve(c, first)) return 0;
+            if (c->program->registers[first->register_id].readonly)
+                return fail(c, first, "cannot assign to a match register");
+            if (!check_expr(c, expr)) return 0;
+            if (first->value_type != expr->value_type) return fail(c, s, "assignment has the wrong type");
+        } else {
+            AstNode *body = first->next_sibling, *otherwise = body->next_sibling;
+            if (!check_expr(c, first)) return 0;
+            if (first->value_type != VALUE_BOOLEAN) return fail(c, first, "if condition must be Boolean");
+            if (!check_block(c, body)) return 0;
+            if (otherwise && !check_block(c, otherwise->first_child)) return 0;
+        }
+    }
+    return 1;
+}
+
+void semantic_free(SemanticProgram *program)
+{
+    free(program->registers);
+    memset(program, 0, sizeof(*program));
+}
+
+int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program, SemanticError *error)
+{
+    AstNode *item; size_t capacity = 0, i; int has_run = 0;
+    Check c = {source, program, error, 0};
+    memset(program, 0, sizeof(*program));
+    program->source = source;
+    error->line = error->column = 1; error->message = NULL;
+    for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
+        if (item->kind == AST_REGISTER || item->kind == AST_MATCH) capacity++;
+    if (capacity) {
+        if (capacity > SIZE_MAX / sizeof(*program->registers) ||
+            !(program->registers = calloc(capacity, sizeof(*program->registers)))) {
+            fail(&c, tree, "out of memory while storing registers"); return 0;
+        }
+    }
+    for (item = tree->first_child->next_sibling; item && !c.failed; item = item->next_sibling) {
+        AstNode *name = item->first_child;
+        if (item->kind == AST_REGISTER || item->kind == AST_MATCH) {
+            Register *r;
+            for (i = 0; i < program->count; i++)
+                if (same_name(&c, name->as.text, program->registers[i].name)) { fail(&c, name, "duplicate register name"); break; }
+            if (c.failed) break;
+            r = &program->registers[program->count++];
+            r->name = name->as.text;
+            r->readonly = item->kind == AST_MATCH;
+            r->type = r->readonly || item->as.reg.is_boolean ? VALUE_BOOLEAN : VALUE_INTEGER;
+            name->register_id = program->count - 1; name->value_type = r->type;
+            if (r->readonly) { r->high = 1; program->matcher_count++; }
+            else if (r->type == VALUE_BOOLEAN) r->high = 1;
+            else {
+                AstNode *low = name->next_sibling, *high = low->next_sibling;
+                if (!number(&c, low, &r->low) || !number(&c, high, &r->high)) break;
+                if (r->low > r->high) { fail(&c, low, "register lower bound exceeds upper bound"); break; }
+            }
+        } else if (item->kind == AST_HANDLER) {
+            Token t = name->as.text;
+            if (t.length != 1 || source[t.offset] < 'a' || source[t.offset] > 'z')
+                { fail(&c, name, "handler must be one lowercase letter"); break; }
+            i = (size_t)(source[t.offset] - 'a');
+            if (program->handlers[i]) { fail(&c, name, "duplicate handler"); break; }
+            program->handlers[i] = item;
+        } else if (item->kind == AST_RUN) has_run = 1;
+    }
+    for (item = tree->first_child->next_sibling; item && !c.failed; item = item->next_sibling) {
+        if (item->kind == AST_REGISTER) {
+            AstNode *name = item->first_child, *init = name->next_sibling;
+            Register *r = &program->registers[name->register_id];
+            EvalError e; int64_t value;
+            if (r->type == VALUE_INTEGER) init = init->next_sibling->next_sibling;
+            if (!check_expr(&c, init)) break;
+            if (init->value_type != (int)r->type) { fail(&c, init, "initial value has the wrong type"); break; }
+            if (!constant_expr(init)) { fail(&c, init, "initial value must not depend on a register"); break; }
+            if (!evaluate_expression(init, source, NULL, &value, &e)) {
+                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message;
+                break;
+            }
+            if (value < r->low || value > r->high) { fail(&c, init, "initial value is outside register bounds"); break; }
+            r->initial = value;
+        } else if (item->kind == AST_HANDLER) {
+            if (!check_block(&c, item->first_child->next_sibling)) break;
+        } else if (item->kind == AST_ASSERT) {
+            if (!has_run) { fail(&c, item, "assert final requires a run"); break; }
+            if (!check_expr(&c, item->first_child)) break;
+            if (item->first_child->value_type != VALUE_BOOLEAN) { fail(&c, item, "assertion must be Boolean"); break; }
+        }
+    }
+    if (c.failed) { semantic_free(program); return 0; }
+    return 1;
+}

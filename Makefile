@@ -30,12 +30,21 @@ build/sanitize/test_parser: src/lexer.c src/parser.c src/ast.c include/lexer.h i
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c tests/unit/test_parser.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_lexer build/test/test_parser build/test/print_ast
+build/test/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h tests/unit/test_semantic.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h tests/unit/test_semantic.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
+test: build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_lexer build/sanitize/test_parser
+test-sanitize: build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic
 	@./build/sanitize/test_lexer
 	@./build/sanitize/test_parser
+	@./build/sanitize/test_semantic
 
 simulator-check:
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/simulator.sh

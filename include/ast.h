@@ -15,6 +15,9 @@ typedef enum {
 typedef struct AstNode AstNode;
 struct AstNode {
     AstKind kind;
+    /* Set by semantic validation for expressions and resolved names. */
+    int value_type;
+    size_t register_id;
     union {
         Token location; /* Constructs whose text is represented by children. */
         Token text;     /* Names, literals, strings, and patterns. */

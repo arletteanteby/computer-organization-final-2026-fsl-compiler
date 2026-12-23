@@ -1,0 +1,98 @@
+#include "parser.h"
+#include "evaluator.h"
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; return; } } while (0)
+
+static AstNode *parse(const char *source)
+{
+    TokenList tokens; LexError lex; ParseError error; AstNode *tree;
+    if (!lex_source(source, strlen(source), &tokens, &lex)) { fprintf(stderr, "lex: %s\n", lex.message); return NULL; }
+    if (!parse_program(&tokens, &tree, &error)) { fprintf(stderr, "parse: %s\n", error.message); tree = NULL; }
+    token_list_free(&tokens);
+    return tree;
+}
+
+static void transition(void)
+{
+    const char *source = "machine counter\nreg count : 2..4 = 4\nreg flag : bool = false\n"
+        "on a { count = count + 1; flag = count == 2; if flag { count = count - 1 } }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[2], output[2];
+    CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
+    CHECK(p.count == 2 && p.registers[0].initial == 4 && p.registers[1].initial == 0);
+    input[0] = 4; input[1] = 0;
+    CHECK(evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(input[0] == 4 && input[1] == 0 && output[0] == 4 && output[1] == 1);
+    CHECK(evaluate_handler(&p, input, 'z', output, &e));
+    CHECK(output[0] == 4 && output[1] == 0);
+    semantic_free(&p); ast_free(tree);
+}
+
+static void boundary_and_short_circuit(void)
+{
+    const char *source = "machine m\nreg x : 0..9223372036854775807 = 0\n"
+        "reg flag : bool = false && (9223372036854775807 + 1 == 0)\n"
+        "on a { x = x - 1; if true || (9223372036854775807 + 1 == 0) { flag = true } }\n"
+        "on b { x = 9223372036854775807 + 1 }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[2] = {0, 0}, output[2];
+    CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
+    CHECK(evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(output[0] == INT64_MAX && output[1] == 1);
+    CHECK(!evaluate_handler(&p, input, 'b', output, &e));
+    CHECK(strcmp(e.message, "integer overflow in addition") == 0 && e.line == 5);
+    semantic_free(&p); ast_free(tree);
+}
+
+static void invalid(const char *source, const char *message, size_t line)
+{
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError e;
+    CHECK(tree != NULL);
+    if (semantic_analyze(tree, source, &p, &e)) {
+        fprintf(stderr, "unexpected semantic success\n"); failures++; semantic_free(&p); ast_free(tree); return;
+    }
+    if (!e.message || strcmp(e.message, message) || e.line != line) {
+        fprintf(stderr, "unexpected error at %zu: %s (expected %zu: %s)\n", e.line, e.message, line, message);
+        failures++;
+    }
+    ast_free(tree);
+}
+
+static void errors(void)
+{
+    invalid("machine m\nreg x : 0..2 = 0\nreg x : bool = true\n", "duplicate register name", 3);
+    invalid("machine m\non a { x = 1 }\n", "undeclared register", 2);
+    invalid("machine m\nreg x : 3..2 = 3\n", "register lower bound exceeds upper bound", 2);
+    invalid("machine m\nreg x : 0..2 = 3\n", "initial value is outside register bounds", 2);
+    invalid("machine m\nreg x : bool = 1\n", "initial value has the wrong type", 2);
+    invalid("machine m\nreg x : bool = false\non a { x = 1 }\n", "assignment has the wrong type", 3);
+    invalid("machine m\non a { }\non a { }\n", "duplicate handler", 3);
+    invalid("machine m\non AB { }\n", "handler must be one lowercase letter", 2);
+    invalid("machine m\nassert final true\n", "assert final requires a run", 2);
+    invalid("machine m\nmatch x /a/\non a { x = true }\n", "cannot assign to a match register", 3);
+    invalid("machine m\nreg x : 0..9223372036854775808 = 0\n", "integer literal is too large", 2);
+    invalid("machine m\nreg x : 0..3 = 0\non a { if x { x = 1 } }\n", "if condition must be Boolean", 3);
+    invalid("machine m\nreg x : 0..3 = 0\nreg y : 0..3 = x\n", "initial value must not depend on a register", 3);
+    invalid("machine m\nreg x : 0..3 = 0\nrun \"\"\nassert final x\n", "assertion must be Boolean", 4);
+}
+
+static void match_is_deferred(void)
+{
+    const char *source = "machine m\nmatch seen /a/\non a { if seen { } }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[] = {0}, output[] = {0};
+    CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
+    CHECK(!evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(strcmp(e.message, "match evaluation is not implemented yet") == 0);
+    semantic_free(&p); ast_free(tree);
+}
+
+int main(void)
+{
+    transition(); boundary_and_short_circuit(); errors(); match_is_deferred();
+    if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
+    puts("PASS: semantic and evaluator unit tests"); return 0;
+}

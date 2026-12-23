@@ -4,4 +4,5 @@ set -eu
 
 ./build/test/test_lexer
 ./build/test/test_parser
+./build/test/test_semantic
 sh tests/integration/print_ast.sh

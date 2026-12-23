@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The lexer and parser are implemented and have independent tests. Semantic validation and the rest of the compiler are planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
+The lexer, parser, semantic validation, and single-handler evaluator are implemented and tested. State generation, match evaluation, and output generation remain planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
 
 ## Planned extensions
 
@@ -41,7 +41,7 @@ Keep the supplied simulator in a sibling directory. Run `make` and `make test` t
 | `make` | Build `fslc` with the system C compiler |
 | `make clean` | Remove only project build products |
 | `make test` | Run C unit tests and shell integration tests |
-| `make test-sanitize` | Run lexer and parser unit tests with supported sanitizers |
+| `make test-sanitize` | Run unit tests with supported sanitizers |
 | `make debug` | Build with debugging symbols |
 | `make sanitize` | Build with address and undefined-behavior checks where supported |
 | `make check` | Build, run the regression suite and check simulator compatibility |

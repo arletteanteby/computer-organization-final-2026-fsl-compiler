@@ -1,11 +1,12 @@
 # Testing
 
-The lexer and parser are implemented and tested independently. The complete
-`fslc` compiler does not exist yet.
+The lexer, parser, semantic validation, and single-handler evaluator are
+implemented and tested independently. The complete `fslc` compiler does not
+exist yet.
 
-- `make test` builds and runs lexer and parser C unit tests and AST printer
-  integration tests through the test harness.
-- `make test-sanitize` runs lexer and parser tests with address and
+- `make test` builds and runs lexer, parser, semantic and evaluator C unit
+  tests and AST printer integration tests through the test harness.
+- `make test-sanitize` runs the C unit tests with address and
   undefined-behavior sanitizers, where supported. Its binaries are separate
   from the normal tests.
 - `make simulator-check` runs the supplied simulator's turnstile fixture and
@@ -44,3 +45,8 @@ This prints the syntax tree or a lexical/syntax error with its location. It
 does not perform semantic checks or create compiler output files. The parser
 allows leading blank and comment-only lines, and requires `machine` to be the
 first meaningful declaration.
+
+Semantic tests exercise declarations, types, name resolution and diagnostics.
+Evaluator tests exercise a single handler, copied input values, statement order,
+range wrapping, overflow, and short-circuit conditions. Programs containing
+match registers cannot yet be evaluated; matcher execution is milestone seven.
