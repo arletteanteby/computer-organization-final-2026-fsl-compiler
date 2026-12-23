@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The lexer, parser, semantic validation, and single-handler evaluator are implemented and tested. State generation, match evaluation, and output generation remain planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
+The lexer, parser, semantic validation, single-handler evaluator, and deterministic state generation are implemented and tested for programs without match registers. Match evaluation, run/assertion execution, and production output generation remain planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
 
 ## Planned extensions
 
