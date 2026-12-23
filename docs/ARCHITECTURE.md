@@ -62,9 +62,33 @@ zero input letters without a warning. A run containing only empty strings
 finishes in the initial state, produces an empty `.inputs` file, and evaluates
 final assertions against the initial configuration.
 
-Follow the assignment's first-line requirement strictly: `machine NAME` must
-appear on the first physical line, so leading blank lines and comment-only
-lines are not allowed. Comments and blank lines may appear after that line.
+Interpret the assignment's first-line requirement as the first meaningful line:
+allow blank lines and comment-only lines before `machine NAME`, but no other
+program construct. Spaces or tabs may precede the declaration on its line.
+The assignment literally says the first line, so confirm this interpretation
+with the professor before implementing this behavior.
+
+For parsing, a run continues across newlines while the next token starts a run
+item (a string or `repeat`); another construct or end of file ends the run.
+Run items are separated by whitespace, including newlines, not semicolons.
+An expression may continue across a newline after an operator that requires a
+right operand, without a warning. A newline after a complete expression can
+separate statements. Newlines are allowed inside parenthesized expressions,
+including immediately after `(` and before `)`. An `else` may follow the preceding `if` block on the same
+line or after one or more newlines, as in the assignment example.
+Handler and conditional blocks may contain zero statements; an empty block
+performs no register updates.
+Each `repeat` block must contain at least one run item; `repeat 3 { }` is a
+syntax error, while an empty string may be used as an item. A repeat count of
+zero is allowed and contributes no input letters; its contents must still be
+parsed and validated.
+After the machine line, register declarations, match declarations, and
+handlers may appear in any order. The optional run and final assertions follow
+those constructs. Name declaration checks belong to semantic validation.
+Repeated semicolons in statement blocks are accepted as empty statements and
+omitted from the AST; blank lines and trailing semicolons are also allowed.
+The parser may represent `assert final` without a run; semantic validation
+must then report the assignment-required missing-run error.
 
 Use `machine NAME` as the base of all four output filenames, in the source
 file's directory. The assignment's general instructions illustrate filenames
@@ -104,6 +128,16 @@ Use a Makefile with a configurable C compiler. Start with `-std=c11 -Wall -Wextr
 | Regex engine | Own NFA and DFA storage. Release temporary construction data after conversion and retain the DFA for evaluation. |
 | State store | Own a dynamic array of configurations and their value arrays. Refer to states by ID across insertions. |
 | FSM | Own at most 100 transitions. Check capacity before writing. |
+
+AST names, run strings, and patterns use offsets and lengths into the borrowed
+source buffer rather than separate text copies. The caller keeps the source
+alive until the AST and diagnostics are finished; AST cleanup frees its own
+nodes, not the source buffer.
+Integer literal nodes also retain their source spans. A later validation step
+converts the text with range checks and reports unrepresentable values without
+performing overflowing C arithmetic.
+For parser development and testing, print the AST as a readable indented tree
+that exposes the grouping of expressions and statements.
 
 Grow dynamic arrays geometrically for amortized constant-time append. Check size calculations and preserve the original pointer if `realloc` fails. Avoid retaining pointers into movable arrays. Free resources in reverse dependency order on success and failure. Use small header interfaces and split regex parsing, NFA and DFA construction into separate files only as needed.
 
