@@ -3,3 +3,5 @@
 set -eu
 
 ./build/test/test_lexer
+./build/test/test_parser
+sh tests/integration/print_ast.sh

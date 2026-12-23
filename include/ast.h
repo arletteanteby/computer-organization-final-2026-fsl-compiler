@@ -1,0 +1,31 @@
+#ifndef FSL_AST_H
+#define FSL_AST_H
+
+#include <stdio.h>
+#include "lexer.h"
+
+typedef enum {
+    AST_PROGRAM, AST_REGISTER, AST_MATCH, AST_HANDLER, AST_RUN, AST_ASSERT,
+    AST_BLOCK, AST_ELSE, AST_ASSIGN, AST_IF, AST_REPEAT, AST_STRING,
+    AST_NAME, AST_NUMBER, AST_BOOLEAN, AST_PATTERN, AST_UNARY, AST_BINARY
+} AstKind;
+
+/* A node owns its children; sibling links are owned by their parent.
+ * Tokens contain source offsets, so the source must outlive the tree. */
+typedef struct AstNode AstNode;
+struct AstNode {
+    AstKind kind;
+    union {
+        Token location; /* Constructs whose text is represented by children. */
+        Token text;     /* Names, literals, strings, and patterns. */
+        Token op;       /* Unary or binary operator. */
+        struct { Token location; int is_boolean; } reg;
+    } as;
+    AstNode *first_child, *last_child, *next_sibling;
+    AstNode *allocation_next; /* Used only to clean up a failed parse. */
+};
+
+void ast_free(AstNode *node);
+int ast_print(FILE *out, const AstNode *node, const char *source);
+
+#endif

@@ -65,8 +65,8 @@ final assertions against the initial configuration.
 Interpret the assignment's first-line requirement as the first meaningful line:
 allow blank lines and comment-only lines before `machine NAME`, but no other
 program construct. Spaces or tabs may precede the declaration on its line.
-The assignment literally says the first line, so confirm this interpretation
-with the professor before implementing this behavior.
+The assignment literally says the first line; this interpretation is listed
+among the questions for the professor.
 
 For parsing, a run continues across newlines while the next token starts a run
 item (a string or `repeat`); another construct or end of file ends the run.

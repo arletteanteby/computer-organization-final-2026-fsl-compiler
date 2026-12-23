@@ -1,11 +1,13 @@
 # Testing
 
-The lexer is implemented and tested independently. The complete `fslc`
-compiler does not exist yet.
+The lexer and parser are implemented and tested independently. The complete
+`fslc` compiler does not exist yet.
 
-- `make test` builds and runs the lexer C unit tests through the test harness.
-- `make test-sanitize` runs the lexer tests with address and undefined-behavior
-  sanitizers, where supported. Its binary is separate from the normal tests.
+- `make test` builds and runs lexer and parser C unit tests and AST printer
+  integration tests through the test harness.
+- `make test-sanitize` runs lexer and parser tests with address and
+  undefined-behavior sanitizers, where supported. Its binaries are separate
+  from the normal tests.
 - `make simulator-check` runs the supplied simulator's turnstile fixture and
   verifies its final state. The default simulator location is `../fsm`.
 - `make check` runs both checks. It cannot build a compiler until source exists.
@@ -30,3 +32,15 @@ four outputs are named `turnstile.*` in the source file's directory.
 build exists yet. `make clean` removes the project's `build/` directory only.
 When source is added, normal, debug, and supported sanitizer builds will use
 separate build directories.
+
+To inspect a parsed program, run:
+
+```sh
+make build/test/print_ast
+./build/test/print_ast path/to/program.fsl
+```
+
+This prints the syntax tree or a lexical/syntax error with its location. It
+does not perform semantic checks or create compiler output files. The parser
+allows leading blank and comment-only lines, and requires `machine` to be the
+first meaningful declaration.
