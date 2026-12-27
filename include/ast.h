@@ -21,6 +21,7 @@ struct AstNode {
     int value_type;
     size_t register_id;
     int64_t constant_value; /* Typed value substituted for a constant reference. */
+    Token update_operator; /* Original assignment operator until normalized. */
     union {
         Token location; /* Constructs whose text is represented by children. */
         Token text;     /* Names, literals, strings, and patterns. */

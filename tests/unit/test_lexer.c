@@ -113,6 +113,19 @@ static void expect_error(const char *source, const char *message, size_t line, s
     CHECK(strcmp(error.message, message) == 0 && error.line == line && error.column == column);
 }
 
+static void compound_tokens(void)
+{
+    const char *source = "x+=1 x-=2 x+1 x-1 match const /a/";
+    const Expected expected[] = {
+        {TOK_IDENTIFIER,"x"},{TOK_PLUS_ASSIGN,"+="},{TOK_NUMBER,"1"},
+        {TOK_IDENTIFIER,"x"},{TOK_MINUS_ASSIGN,"-="},{TOK_NUMBER,"2"},
+        {TOK_IDENTIFIER,"x"},{TOK_PLUS,"+"},{TOK_NUMBER,"1"},
+        {TOK_IDENTIFIER,"x"},{TOK_MINUS,"-"},{TOK_NUMBER,"1"},
+        {TOK_MATCH,"match"},{TOK_CONST,"const"},{TOK_PATTERN,"/a/"},{TOK_EOF,""}
+    };
+    expect_tokens(source, expected, sizeof(expected) / sizeof(expected[0]));
+}
+
 static void errors(void)
 {
     expect_error("reg x\n@", "unexpected character", 2, 1);
@@ -128,7 +141,7 @@ static void errors(void)
 
 int main(void)
 {
-    turnstile(); operators_and_keywords(); positions_and_growth(); errors();
+    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); errors();
     if (failures) { fprintf(stderr, "%d lexer test group(s) failed\n", failures); return 1; }
     puts("PASS: lexer unit tests");
     return 0;

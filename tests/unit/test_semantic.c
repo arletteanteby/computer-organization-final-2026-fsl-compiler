@@ -104,6 +104,34 @@ static void constants(void)
     invalid("machine m\nreg x : 0..2 = X\nconst X = 1\n", "undeclared register", 2);
 }
 
+static void compound_assignment(void)
+{
+    const char *source = "machine m\nconst STEP = 1\nreg x : 2..4 = 4\n"
+                         "on a { x += STEP }\non b { x -= 1 }\non c { x += x }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[] = {4}, output[1];
+    CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
+    CHECK(evaluate_handler(&p, input, 'a', output, &e) && output[0] == 2);
+    input[0] = 2;
+    CHECK(evaluate_handler(&p, input, 'b', output, &e) && output[0] == 4);
+    CHECK(evaluate_handler(&p, input, 'c', output, &e) && output[0] == 4);
+    semantic_free(&p); ast_free(tree);
+    invalid("machine m\nreg x : bool = true\non a { x += 1 }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nreg x : 0..3 = 0\non a { x -= true }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nmatch x /a/\non a { x += 1 }\n", "cannot assign to a match register", 3);
+    invalid("machine m\nconst X = 1\non a { X -= 1 }\n", "cannot assign to a constant", 3);
+    invalid("machine m\non a { x += 1 }\n", "undeclared register", 2);
+    {
+        const char *overflow = "machine m\nreg x : 0..9223372036854775807 = 1\non a { x += 9223372036854775807 }\n";
+        AstNode *t = parse(overflow); SemanticProgram program; SemanticError error; EvalError eval;
+        int64_t in[] = {1}, out[1];
+        CHECK(t != NULL && semantic_analyze(t, overflow, &program, &error));
+        CHECK(!evaluate_handler(&program, in, 'a', out, &eval));
+        CHECK(strcmp(eval.message, "integer overflow in addition") == 0 && eval.line == 3 && eval.column == 10);
+        semantic_free(&program); ast_free(t);
+    }
+}
+
 static void match_handler(void)
 {
     const char *source = "machine m\nmatch seen /a/\non a { if seen { } }\n";
@@ -117,7 +145,7 @@ static void match_handler(void)
 
 int main(void)
 {
-    transition(); boundary_and_short_circuit(); errors(); constants(); match_handler();
+    transition(); boundary_and_short_circuit(); errors(); constants(); compound_assignment(); match_handler();
     if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
     puts("PASS: semantic and evaluator unit tests"); return 0;
 }

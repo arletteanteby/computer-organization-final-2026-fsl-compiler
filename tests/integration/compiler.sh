@@ -119,6 +119,41 @@ assert final const == 1
 EOF
 "$FSLC_BIN" "$tmp/contextual.fsl"
 
+# Compound updates must generate the same files as explicit assignments.
+mkdir "$tmp/compound" "$tmp/explicit"
+cat > "$tmp/compound/input.fsl" <<'EOF'
+machine updates
+const STEP = 1
+reg count : 2..4 = 4
+on a { count += STEP }
+on b { count -= STEP }
+run "aba"
+assert final count == 2
+EOF
+cat > "$tmp/explicit/input.fsl" <<'EOF'
+machine updates
+const STEP = 1
+reg count : 2..4 = 4
+on a { count = count + STEP }
+on b { count = count - STEP }
+run "aba"
+assert final count == 2
+EOF
+"$FSLC_BIN" "$tmp/compound/input.fsl"
+"$FSLC_BIN" "$tmp/explicit/input.fsl"
+for ext in fsm inputs map dot; do cmp "$tmp/compound/updates.$ext" "$tmp/explicit/updates.$ext"; done
+"$FSM_BIN" "$tmp/compound/updates.fsm" "$tmp/compound/updates.inputs" > "$tmp/updates.simulator"
+update_state=$(sed -n 's/.*finished successfully at state \([0-9][0-9]*\).*/\1/p' "$tmp/updates.simulator")
+test -n "$update_state"
+grep -Fx "$update_state count=2" "$tmp/compound/updates.map" >/dev/null
+for ext in fsm inputs map dot; do cp "$tmp/compound/updates.$ext" "$tmp/compound/saved.$ext"; done
+sed 's/count += STEP/count += true/' "$tmp/compound/input.fsl" > "$tmp/compound/invalid.fsl"
+if "$FSLC_BIN" "$tmp/compound/invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected compound assignment type failure' >&2; exit 1
+fi
+grep -F 'compound assignment requires integer operands' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do cmp "$tmp/compound/saved.$ext" "$tmp/compound/updates.$ext"; done
+
 # A failed assertion must preserve all existing outputs.
 for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
 sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"

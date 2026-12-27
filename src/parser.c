@@ -152,7 +152,10 @@ static AstNode *statement(Parser *p)
     if (is(p, TOK_IDENTIFIER) || is(p, TOK_CONST)) {
         n = node(p, AST_ASSIGN, start);
         add(n, atom(p, AST_NAME, TOK_IDENTIFIER, "expected assignment target"));
-        expect(p, TOK_ASSIGN, "expected '=' in assignment");
+        if (is(p, TOK_ASSIGN) || is(p, TOK_PLUS_ASSIGN) || is(p, TOK_MINUS_ASSIGN)) {
+            Token op = take(p);
+            if (n) n->update_operator = op;
+        } else fail(p, "expected assignment operator");
         if (!p->failed) add(n, expression(p, 1));
         return n;
     }

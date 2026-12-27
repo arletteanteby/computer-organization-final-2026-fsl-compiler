@@ -116,6 +116,29 @@ static int constant_expr(const AstNode *n)
     return 1;
 }
 
+/* Replace x += e with x = x + e only after both sides are checked.
+ * The assignment owns both new nodes; on failure the original tree is intact. */
+static int normalize_update(Check *c, AstNode *assignment)
+{
+    AstNode *target = assignment->first_child;
+    AstNode *expr = target->next_sibling;
+    AstNode *binary = calloc(1, sizeof(*binary));
+    AstNode *read = calloc(1, sizeof(*read));
+    if (!binary || !read) {
+        free(binary); free(read);
+        return fail(c, assignment, "out of memory while normalizing assignment");
+    }
+    read->kind = AST_NAME; read->as.text = target->as.text;
+    read->register_id = target->register_id; read->value_type = VALUE_INTEGER;
+    binary->kind = AST_BINARY; binary->as.op = assignment->update_operator;
+    binary->as.op.kind = binary->as.op.kind == TOK_PLUS_ASSIGN ? TOK_PLUS : TOK_MINUS;
+    binary->value_type = VALUE_INTEGER;
+    binary->first_child = read; binary->last_child = expr; read->next_sibling = expr;
+    target->next_sibling = binary; assignment->last_child = binary;
+    assignment->update_operator.kind = TOK_ASSIGN;
+    return 1;
+}
+
 static int check_block(Check *c, AstNode *block)
 {
     AstNode *s;
@@ -128,7 +151,12 @@ static int check_block(Check *c, AstNode *block)
             if (c->program->registers[first->register_id].readonly)
                 return fail(c, first, "cannot assign to a match register");
             if (!check_expr(c, expr)) return 0;
-            if (first->value_type != expr->value_type) return fail(c, s, "assignment has the wrong type");
+            if (s->update_operator.kind != TOK_ASSIGN) {
+                if (first->value_type != VALUE_INTEGER || expr->value_type != VALUE_INTEGER)
+                    return fail(c, s, "compound assignment requires integer operands");
+                if (!normalize_update(c, s)) return 0;
+            } else if (first->value_type != expr->value_type)
+                return fail(c, s, "assignment has the wrong type");
         } else {
             AstNode *body = first->next_sibling, *otherwise = body->next_sibling;
             if (!check_expr(c, first)) return 0;

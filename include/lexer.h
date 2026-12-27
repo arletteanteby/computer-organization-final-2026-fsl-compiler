@@ -10,7 +10,7 @@ typedef enum {
     TOK_COLON, TOK_RANGE, TOK_ASSIGN, TOK_LBRACE, TOK_RBRACE, TOK_LPAREN,
     TOK_RPAREN, TOK_SEMICOLON, TOK_PLUS, TOK_MINUS, TOK_EQUAL, TOK_NOT_EQUAL,
     TOK_LESS, TOK_LESS_EQUAL, TOK_GREATER, TOK_GREATER_EQUAL, TOK_AND, TOK_OR,
-    TOK_NOT, TOK_CONST
+    TOK_NOT, TOK_CONST, TOK_PLUS_ASSIGN, TOK_MINUS_ASSIGN
 } TokenKind;
 
 /* Offsets and lengths refer to the caller's source; quotes and slashes are included. */

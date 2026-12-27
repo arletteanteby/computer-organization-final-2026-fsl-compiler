@@ -117,8 +117,11 @@ static int scan_one(Lexer *lexer)
         case '(': token.kind = TOK_LPAREN; break;
         case ')': token.kind = TOK_RPAREN; break;
         case ';': token.kind = TOK_SEMICOLON; break;
-        case '+': token.kind = TOK_PLUS; break;
-        case '-': token.kind = TOK_MINUS; break;
+        case '+': case '-':
+            if (lexer->pos < lexer->length && lexer->source[lexer->pos] == '=') {
+                advance(lexer); token.kind = c == '+' ? TOK_PLUS_ASSIGN : TOK_MINUS_ASSIGN;
+            } else token.kind = c == '+' ? TOK_PLUS : TOK_MINUS;
+            break;
         case '.':
             if (lexer->pos == lexer->length || lexer->source[lexer->pos] != '.')
                 return fail(lexer, token.offset, token.line, token.column, "expected '.' after '.'");
