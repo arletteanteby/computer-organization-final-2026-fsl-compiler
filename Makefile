@@ -7,8 +7,8 @@ FSM_BIN ?= $(FSM_DIR)/fsm
 
 all: fslc
 
-COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c
-COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h
+COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c
+COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h
 
 fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
@@ -52,16 +52,16 @@ build/sanitize/test_parser: src/lexer.c src/parser.c src/ast.c include/lexer.h i
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c tests/unit/test_parser.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-build/test/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h tests/unit/test_semantic.c
+build/test/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
 	@mkdir -p build/test
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) $(LDLIBS) -o $@
 
-build/sanitize/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h tests/unit/test_semantic.c
+build/sanitize/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
 	@mkdir -p build/sanitize
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-FSM_SOURCES = src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c src/state_store.c src/fsm.c
-FSM_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h include/state_store.h include/fsm.h
+FSM_SOURCES = src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c src/state_store.c src/fsm.c
+FSM_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h
 
 build/test/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/test

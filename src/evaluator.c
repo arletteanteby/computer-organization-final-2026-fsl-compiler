@@ -98,7 +98,6 @@ int evaluate_handler(const SemanticProgram *p, const int64_t *input,
     const AstNode *handler;
     error->line = error->column = 1; error->message = NULL;
     if (letter < 'a' || letter > 'z') { error->message = "input must be a lowercase letter"; return 0; }
-    if (p->matcher_count) { error->message = "match evaluation is not implemented yet"; return 0; }
     if (p->count) memcpy(output, input, p->count * sizeof(*output));
     handler = p->handlers[(size_t)(letter - 'a')];
     return !handler || execute_block(p, handler->first_child->next_sibling, output, error);

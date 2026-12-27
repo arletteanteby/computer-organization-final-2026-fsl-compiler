@@ -76,12 +76,38 @@ static void alphabet_and_reachability(void)
     fsm_free(&fsm);
 }
 
+static void match_states(void)
+{
+    Fsm fsm; FsmError error; size_t i;
+    const char *source = "machine m\nmatch seen /ab/\nreg flag : bool = false\n"
+                         "on b { if seen { flag = true } }\n";
+    CHECK(generate(source, &fsm, &error));
+    /* State 0 and the state after 'a' both show seen=false, but differ in progress. */
+    CHECK(fsm.transitions[0].input == 'a' && fsm.transitions[0].to != 0);
+    i = fsm.transitions[0].to;
+    CHECK(fsm.states.states[0].values[0] == 0 && fsm.states.states[i].values[0] == 0);
+    CHECK(fsm.transitions[i * 2 + 1].input == 'b');
+    i = fsm.transitions[i * 2 + 1].to;
+    CHECK(fsm.states.states[i].values[0] == 1 && fsm.states.states[i].values[1] == 1);
+    fsm_free(&fsm);
+    CHECK(generate("machine m\nmatch empty /a*/\n", &fsm, &error));
+    CHECK(fsm.states.states[0].values[0] == 1);
+    fsm_free(&fsm);
+    CHECK(generate("machine m\nmatch everything /.*/\n", &fsm, &error));
+    CHECK(fsm.states.count > 0 && fsm.transition_count == fsm.states.count * 26);
+    for (i = 0; i < 26; i++) CHECK(fsm.alphabet[i] && fsm.transitions[i].input == (char)('a' + i) && fsm.states.states[fsm.transitions[i].to].values[0]);
+    fsm_free(&fsm);
+    CHECK(!generate("machine m\nmatch x /./\nmatch y /a/\n", &fsm, &error));
+    CHECK(strcmp(error.message, "machine needs more than 100 transitions") == 0);
+    CHECK(generate("machine m\nmatch x /a/\nmatch y /b/\n", &fsm, &error));
+    CHECK(fsm.transitions[0].to != fsm.transitions[1].to);
+    fsm_free(&fsm);
+}
+
 static void failures_and_store(void)
 {
     Fsm fsm; FsmError error; StateStore store; size_t id, i; int added;
     int64_t value[1];
-    CHECK(!generate("machine m\nmatch x /a/\n", &fsm, &error));
-    CHECK(strcmp(error.message, "match state generation is not implemented yet") == 0);
     CHECK(!generate("machine m\nreg x : 0..2 = 0\non a { x = 9223372036854775807 + 1 }\n", &fsm, &error));
     CHECK(strcmp(error.message, "integer overflow in addition") == 0 && error.line == 3);
     state_store_init(&store, 1);
@@ -98,7 +124,7 @@ static void failures_and_store(void)
 
 int main(void)
 {
-    turnstile(); limits(); alphabet_and_reachability(); failures_and_store();
+    turnstile(); limits(); alphabet_and_reachability(); match_states(); failures_and_store();
     if (failures) { fprintf(stderr, "%d state generation test group(s) failed\n", failures); return 1; }
     puts("PASS: state store and BFS unit tests"); return 0;
 }

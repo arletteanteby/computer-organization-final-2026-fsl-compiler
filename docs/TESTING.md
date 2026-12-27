@@ -1,7 +1,6 @@
 # Testing
 
-The compiler supports programs without match registers, including runs, final
-assertions, and the four output files. Match execution remains a later milestone.
+The compiler supports match registers, runs, final assertions, and the four output files.
 
 - `make test` builds and runs C unit tests and AST printer integration tests.
 - `make test-sanitize` runs the C unit tests with address and
@@ -43,17 +42,15 @@ does not perform semantic checks or create compiler output files. The parser
 allows leading blank and comment-only lines, and requires `machine` to be the
 first meaningful declaration.
 
-Regex unit tests cover whole-input matching, the supported operators, invalid patterns, and wildcard alphabet expansion. The standalone engine is not yet connected to compiler state generation.
+Regex unit tests cover whole-input matching, the supported operators, invalid patterns, and wildcard alphabet expansion. The compiler integrates the engine into state generation.
 
 Semantic tests exercise declarations, types, name resolution and diagnostics.
 Evaluator tests exercise a single handler, copied input values, statement order,
-range wrapping, overflow, and short-circuit conditions. Programs containing
-match registers cannot yet be evaluated; matcher execution is milestone seven.
+range wrapping, overflow, and short-circuit conditions. Match values are advanced before the evaluator executes each handler.
 
 State generation tests check exact turnstile numbering, discovery parent links,
 alphabet ordering, unreachable configurations, empty alphabets, and the
-100-transition boundary. Match-containing programs are rejected by generation
-until matcher state is available.
+100-transition boundary. Match tests cover hidden matcher progress, initial acceptance, handler ordering, multiple matchers, and wildcard alphabet expansion.
 
 Run tests cover nested and empty repeats, false assertions, and oversized
 counts. Integration tests compare exact output files and check that existing

@@ -25,21 +25,28 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                  Fsm *result, FsmError *error)
 {
     const AstNode *item;
-    int64_t *initial = NULL, *next = NULL;
-    size_t state, id, i;
+    int64_t *initial = NULL, *next = NULL, *updated = NULL;
+    size_t state, id, i, j, value_count;
     int added;
     memset(result, 0, sizeof(*result));
-    state_store_init(&result->states, program->count);
     error->line = error->column = 1; error->message = NULL;
-    if (program->matcher_count) { error->message = "match state generation is not implemented yet"; goto fail; }
+    if (program->matcher_count > SIZE_MAX - program->count) goto memory_error;
+    /* Visible registers come first; hidden DFA IDs make matcher progress
+     * part of state equality even when visible match values are the same. */
+    value_count = program->count + program->matcher_count;
+    state_store_init(&result->states, value_count);
+    for (i = 0; i < program->count; i++) if (program->registers[i].readonly)
+        for (j = 0; j < 26; j++)
+            if (program->registers[i].matcher.alphabet[j]) result->alphabet[j] = 1;
     for (i = 0; i < 26; i++) if (program->handlers[i]) result->alphabet[i] = 1;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) collect_run_letters(item, program->source, result->alphabet);
-    if (program->count) {
-        if (program->count > SIZE_MAX / sizeof(*initial)) goto memory_error;
-        initial = malloc(program->count * sizeof(*initial));
-        next = malloc(program->count * sizeof(*next));
-        if (!initial || !next) goto memory_error;
+    if (value_count) {
+        if (value_count > SIZE_MAX / sizeof(*initial)) goto memory_error;
+        initial = calloc(value_count, sizeof(*initial));
+        next = malloc(value_count * sizeof(*next));
+        updated = malloc(value_count * sizeof(*updated));
+        if (!initial || !next || !updated) goto memory_error;
         for (i = 0; i < program->count; i++) initial[i] = program->registers[i].initial;
     }
     if (!state_store_find_or_add(&result->states, initial, SIZE_MAX, 0, &id, &added)) goto memory_error;
@@ -52,18 +59,33 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
             if (result->transition_count == FSM_MAX_TRANSITIONS) {
                 error->message = "machine needs more than 100 transitions"; goto fail;
             }
-            if (!evaluate_handler(program, result->states.states[state].values, letter, next, &eval)) {
+            /* Update every matcher before the handler reads visible values. */
+            if (value_count) memcpy(updated, result->states.states[state].values, value_count * sizeof(*updated));
+            for (j = 0; j < program->count; j++) {
+                const Register *reg = &program->registers[j];
+                if (reg->readonly) {
+                    size_t slot = program->count + reg->matcher_index;
+                    size_t current = (size_t)updated[slot];
+                    size_t target = reg->matcher.transitions[current][i];
+                    if (target > INT64_MAX) goto memory_error;
+                    updated[slot] = (int64_t)target;
+                    updated[j] = reg->matcher.accepting[target];
+                }
+            }
+            if (!evaluate_handler(program, updated, letter, next, &eval)) {
                 error->line = eval.line; error->column = eval.column; error->message = eval.message; goto fail;
             }
+            if (program->matcher_count)
+                memcpy(next + program->count, updated + program->count, program->matcher_count * sizeof(*next));
             if (!state_store_find_or_add(&result->states, next, state, letter, &id, &added)) goto memory_error;
             result->transitions[result->transition_count++] = (FsmTransition){state, id, letter};
         }
     }
-    free(next);
+    free(next); free(updated);
     return 1;
 
 memory_error:
     error->message = "out of memory while generating states";
 fail:
-    free(initial); free(next); fsm_free(result); return 0;
+    free(initial); free(next); free(updated); fsm_free(result); return 0;
 }

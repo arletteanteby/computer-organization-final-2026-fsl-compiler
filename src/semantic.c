@@ -118,6 +118,8 @@ static int check_block(Check *c, AstNode *block)
 
 void semantic_free(SemanticProgram *program)
 {
+    size_t i;
+    for (i = 0; i < program->count; i++) regex_free(&program->registers[i].matcher);
     free(program->registers);
     memset(program, 0, sizeof(*program));
 }
@@ -149,7 +151,19 @@ int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program
             r->readonly = item->kind == AST_MATCH;
             r->type = r->readonly || item->as.reg.is_boolean ? VALUE_BOOLEAN : VALUE_INTEGER;
             name->register_id = program->count - 1; name->value_type = r->type;
-            if (r->readonly) { r->high = 1; program->matcher_count++; }
+            if (r->readonly) {
+                Token pattern = name->next_sibling->as.text;
+                size_t offset; const char *message;
+                r->high = 1;
+                r->matcher_index = program->matcher_count++;
+                if (!regex_compile(source + pattern.offset + 1, pattern.length - 2,
+                                   &r->matcher, &offset, &message)) {
+                    c.failed = 1;
+                    error->line = pattern.line; error->column = pattern.column + 1 + offset;
+                    error->message = message; break;
+                }
+                r->initial = r->matcher.accepting[0];
+            }
             else if (r->type == VALUE_BOOLEAN) r->high = 1;
             else {
                 AstNode *low = name->next_sibling, *high = low->next_sibling;

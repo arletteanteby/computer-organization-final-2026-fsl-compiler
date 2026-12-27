@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "ast.h"
+#include "regex.h"
 
 typedef enum { VALUE_INTEGER = 1, VALUE_BOOLEAN = 2 } ValueType;
 
@@ -11,6 +12,8 @@ typedef struct {
     ValueType type;
     int readonly;
     int64_t low, high, initial;
+    Regex matcher; /* Owned DFA for read-only match registers. */
+    size_t matcher_index;
 } Register;
 
 typedef struct {

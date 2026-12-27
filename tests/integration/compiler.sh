@@ -47,6 +47,32 @@ cmp "$tmp/expected.dot" "$tmp/turnstile.dot"
 grep -Fx 'after 3 steps, state machine finished successfully at state 0' "$tmp/simulator" >/dev/null
 grep -Fx '0 credit=0 locked=true' "$tmp/turnstile.map" >/dev/null
 
+# Match values advance before handlers and runs follow the generated machine.
+cat > "$tmp/matcher.fsl" <<'EOF'
+machine matcher
+match seen /ab/
+reg flag : bool = false
+on b { if seen { flag = true } }
+run "ab"
+assert final seen && flag
+EOF
+"$FSLC_BIN" "$tmp/matcher.fsl"
+"$FSM_BIN" "$tmp/matcher.fsm" "$tmp/matcher.inputs" > "$tmp/matcher.simulator"
+matcher_state=$(sed -n 's/.*finished successfully at state \([0-9][0-9]*\).*/\1/p' "$tmp/matcher.simulator")
+test -n "$matcher_state"
+grep -Fx "$matcher_state seen=true flag=true" "$tmp/matcher.map" >/dev/null
+# Two different matcher progress states have identical visible values.
+test "$(grep -c 'seen=false flag=false$' "$tmp/matcher.map")" -ge 2
+
+# Invalid patterns must not replace existing output files.
+cp "$tmp/matcher.fsm" "$tmp/matcher.saved"
+sed 's@/ab/@/a|/@' "$tmp/matcher.fsl" > "$tmp/matcher-invalid.fsl"
+if "$FSLC_BIN" "$tmp/matcher-invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected malformed pattern failure' >&2; exit 1
+fi
+grep -F 'expected pattern atom' "$tmp/error" >/dev/null
+cmp "$tmp/matcher.saved" "$tmp/matcher.fsm"
+
 # A failed assertion must preserve all existing outputs.
 for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
 sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"

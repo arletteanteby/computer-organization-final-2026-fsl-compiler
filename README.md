@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The compiler builds and handles the required language for programs without match registers. It generates the four output files, executes runs and checks final assertions. Match evaluation remains planned for milestone seven; extensions follow the required language.
+The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Extensions follow the required language.
 
 ## Planned extensions
 

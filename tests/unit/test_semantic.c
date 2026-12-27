@@ -72,6 +72,7 @@ static void errors(void)
     invalid("machine m\non a { }\non a { }\n", "duplicate handler", 3);
     invalid("machine m\non AB { }\n", "handler must be one lowercase letter", 2);
     invalid("machine m\nassert final true\n", "assert final requires a run", 2);
+    invalid("machine m\nmatch x /a|/\n", "expected pattern atom", 2);
     invalid("machine m\nmatch x /a/\non a { x = true }\n", "cannot assign to a match register", 3);
     invalid("machine m\nreg x : 0..9223372036854775808 = 0\n", "integer literal is too large", 2);
     invalid("machine m\nreg x : 0..3 = 0\non a { if x { x = 1 } }\n", "if condition must be Boolean", 3);
@@ -79,20 +80,20 @@ static void errors(void)
     invalid("machine m\nreg x : 0..3 = 0\nrun \"\"\nassert final x\n", "assertion must be Boolean", 4);
 }
 
-static void match_is_deferred(void)
+static void match_handler(void)
 {
     const char *source = "machine m\nmatch seen /a/\non a { if seen { } }\n";
     AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
-    int64_t input[] = {0}, output[] = {0};
+    int64_t input[] = {1}, output[] = {0};
     CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
-    CHECK(!evaluate_handler(&p, input, 'a', output, &e));
-    CHECK(strcmp(e.message, "match evaluation is not implemented yet") == 0);
+    CHECK(evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(output[0] == 1);
     semantic_free(&p); ast_free(tree);
 }
 
 int main(void)
 {
-    transition(); boundary_and_short_circuit(); errors(); match_is_deferred();
+    transition(); boundary_and_short_circuit(); errors(); match_handler();
     if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
     puts("PASS: semantic and evaluator unit tests"); return 0;
 }

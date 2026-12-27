@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 typedef struct {
-    int64_t *values; /* Owned by the store. */
+    int64_t *values; /* Owned by the store; visible registers followed by matcher IDs. */
     size_t parent;   /* SIZE_MAX for the initial state. */
     char incoming;
 } StoredState;
