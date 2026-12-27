@@ -24,6 +24,14 @@ build/sanitize/fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
 debug: build/debug/fslc
 sanitize: build/sanitize/fslc
 
+build/test/test_regex: src/regex.c include/regex.h tests/unit/test_regex.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/regex.c tests/unit/test_regex.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_regex: src/regex.c include/regex.h tests/unit/test_regex.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/regex.c tests/unit/test_regex.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
 build/test/test_lexer: src/lexer.c include/lexer.h tests/unit/test_lexer.c
 	@mkdir -p build/test
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c tests/unit/test_lexer.c $(LDFLAGS) $(LDLIBS) -o $@
@@ -79,10 +87,11 @@ build/sanitize/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) tests/unit/test_fsm.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+test: build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_regex
 	@./build/sanitize/test_lexer
 	@./build/sanitize/test_parser
 	@./build/sanitize/test_semantic

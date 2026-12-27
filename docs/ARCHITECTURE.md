@@ -172,7 +172,7 @@ For each state in discovery order, for each alphabet letter in sorted order: cop
 
 ## Matcher and run behavior
 
-Use the alphabet derived from literal letters in handlers, run items and patterns. The chosen interpretation is that `.` matches any member of this statically derived alphabet and does not introduce letters itself. Confirm this interpretation with the professor. Keep alphabet construction in one place so either rule can be tested.
+Use the alphabet derived from literal letters in handlers, run items and patterns. A `.` in any pattern adds all 26 lowercase letters to the alphabet, as confirmed by the professor. Keep alphabet construction in one place.
 
 Initialize each matcher from its DFA start state, including acceptance of the empty string for patterns such as `a*`. Advance every matcher even if a letter has no ordinary handler. Include its internal state ID in configuration comparisons. After BFS, follow the generated transition table for the actual run and evaluate assertions against its final configuration. Test repeated visits independently of BFS discovery paths.
 

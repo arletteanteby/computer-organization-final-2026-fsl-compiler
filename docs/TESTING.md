@@ -43,6 +43,8 @@ does not perform semantic checks or create compiler output files. The parser
 allows leading blank and comment-only lines, and requires `machine` to be the
 first meaningful declaration.
 
+Regex unit tests cover whole-input matching, the supported operators, invalid patterns, and wildcard alphabet expansion. The standalone engine is not yet connected to compiler state generation.
+
 Semantic tests exercise declarations, types, name resolution and diagnostics.
 Evaluator tests exercise a single handler, copied input values, statement order,
 range wrapping, overflow, and short-circuit conditions. Programs containing
