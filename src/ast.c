@@ -16,7 +16,8 @@ static const char *kind_name(AstKind kind)
     static const char *const names[] = {
         "program", "register", "match", "handler", "run", "assert",
         "block", "else", "assignment", "if", "repeat", "string",
-        "name", "number", "boolean", "pattern", "unary", "binary"
+        "name", "number", "boolean", "pattern", "unary", "binary",
+        "constant", "constant value"
     };
     return names[kind];
 }

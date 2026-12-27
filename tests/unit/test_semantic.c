@@ -80,6 +80,30 @@ static void errors(void)
     invalid("machine m\nreg x : 0..3 = 0\nrun \"\"\nassert final x\n", "assertion must be Boolean", 4);
 }
 
+static void constants(void)
+{
+    const char *source = "machine m\nconst STEP = 1 + 1\nconst ENABLED = STEP == 2\n"
+                         "const SKIP = false && (9223372036854775807 + 1 == 0)\n"
+                         "reg count : 0..3 = STEP\nreg flag : bool = ENABLED\n"
+                         "on a { count = count + STEP; flag = !SKIP }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[] = {2, 1}, output[2];
+    CHECK(tree != NULL); CHECK(semantic_analyze(tree, source, &p, &s));
+    CHECK(p.count == 2 && p.registers[0].initial == 2 && p.registers[1].initial == 1);
+    CHECK(evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(output[0] == 0 && output[1] == 1);
+    semantic_free(&p); ast_free(tree);
+    invalid("machine m\nconst X = Y\nconst Y = 1\n", "undeclared register", 2);
+    invalid("machine m\nreg x : 0..1 = 0\nconst X = x\n", "constant value must not depend on a register", 3);
+    invalid("machine m\nconst X = 1\nconst X = 2\n", "duplicate constant or register name", 3);
+    invalid("machine m\nconst X = 1\nreg X : bool = true\n", "duplicate constant or register name", 3);
+    invalid("machine m\nreg X : bool = true\nconst X = 1\n", "duplicate constant or register name", 3);
+    invalid("machine m\nconst X = 1\non a { X = 2 }\n", "cannot assign to a constant", 3);
+    invalid("machine m\nconst X = true + 1\n", "arithmetic and ordering require integer operands", 2);
+    invalid("machine m\nconst X = 9223372036854775807 + 1\n", "integer overflow in addition", 2);
+    invalid("machine m\nreg x : 0..2 = X\nconst X = 1\n", "undeclared register", 2);
+}
+
 static void match_handler(void)
 {
     const char *source = "machine m\nmatch seen /a/\non a { if seen { } }\n";
@@ -93,7 +117,7 @@ static void match_handler(void)
 
 int main(void)
 {
-    transition(); boundary_and_short_circuit(); errors(); match_handler();
+    transition(); boundary_and_short_circuit(); errors(); constants(); match_handler();
     if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
     puts("PASS: semantic and evaluator unit tests"); return 0;
 }

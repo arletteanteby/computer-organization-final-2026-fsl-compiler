@@ -4,7 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { const char *source; SemanticProgram *program; SemanticError *error; int failed; } Check;
+typedef struct { Token name; ValueType type; int64_t value; } Constant;
+typedef struct {
+    const char *source; SemanticProgram *program; SemanticError *error; int failed;
+    Constant *constants; size_t constant_count;
+} Check;
 
 static Token location(const AstNode *n)
 {
@@ -41,6 +45,14 @@ static int same_name(Check *c, Token a, Token b)
     return a.length == b.length && memcmp(c->source + a.offset, c->source + b.offset, a.length) == 0;
 }
 
+static Constant *find_constant(Check *c, Token name)
+{
+    size_t i;
+    for (i = 0; i < c->constant_count; i++)
+        if (same_name(c, name, c->constants[i].name)) return &c->constants[i];
+    return NULL;
+}
+
 static int resolve(Check *c, AstNode *n)
 {
     size_t i;
@@ -57,7 +69,18 @@ static int check_expr(Check *c, AstNode *n)
     AstNode *left = n->first_child, *right;
     TokenKind op;
     int64_t ignored;
-    if (n->kind == AST_NAME) return resolve(c, n);
+    /* A tree may be analyzed again; resolve substituted names afresh. */
+    if (n->kind == AST_CONST_VALUE) n->kind = AST_NAME;
+    if (n->kind == AST_NAME) {
+        Constant *constant = find_constant(c, n->as.text);
+        if (constant) {
+            n->kind = AST_CONST_VALUE;
+            n->value_type = constant->type;
+            n->constant_value = constant->value;
+            return 1;
+        }
+        return resolve(c, n);
+    }
     if (n->kind == AST_NUMBER) { n->value_type = VALUE_INTEGER; return number(c, n, &ignored); }
     if (n->kind == AST_BOOLEAN) { n->value_type = VALUE_BOOLEAN; return 1; }
     if (n->kind == AST_UNARY) {
@@ -100,6 +123,7 @@ static int check_block(Check *c, AstNode *block)
         AstNode *first = s->first_child;
         if (s->kind == AST_ASSIGN) {
             AstNode *expr = first->next_sibling;
+            if (find_constant(c, first->as.text)) return fail(c, first, "cannot assign to a constant");
             if (!resolve(c, first)) return 0;
             if (c->program->registers[first->register_id].readonly)
                 return fail(c, first, "cannot assign to a match register");
@@ -126,26 +150,43 @@ void semantic_free(SemanticProgram *program)
 
 int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program, SemanticError *error)
 {
-    AstNode *item; size_t capacity = 0, i; int has_run = 0;
-    Check c = {source, program, error, 0};
+    AstNode *item; size_t capacity = 0, constant_capacity = 0, i; int has_run = 0;
+    Check c = {source, program, error, 0, NULL, 0};
     memset(program, 0, sizeof(*program));
     program->source = source;
     error->line = error->column = 1; error->message = NULL;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_REGISTER || item->kind == AST_MATCH) capacity++;
+        else if (item->kind == AST_CONST_DECL) constant_capacity++;
     if (capacity) {
         if (capacity > SIZE_MAX / sizeof(*program->registers) ||
             !(program->registers = calloc(capacity, sizeof(*program->registers)))) {
             fail(&c, tree, "out of memory while storing registers"); return 0;
         }
     }
+    if (constant_capacity) {
+        if (constant_capacity > SIZE_MAX / sizeof(*c.constants) ||
+            !(c.constants = calloc(constant_capacity, sizeof(*c.constants)))) {
+            fail(&c, tree, "out of memory while storing constants");
+            semantic_free(program); return 0;
+        }
+    }
     for (item = tree->first_child->next_sibling; item && !c.failed; item = item->next_sibling) {
         AstNode *name = item->first_child;
+        if (item->kind == AST_REGISTER || item->kind == AST_MATCH || item->kind == AST_CONST_DECL) {
+            AstNode *previous;
+            for (previous = tree->first_child->next_sibling; previous != item; previous = previous->next_sibling) {
+                if ((previous->kind == AST_REGISTER || previous->kind == AST_MATCH || previous->kind == AST_CONST_DECL) &&
+                    same_name(&c, name->as.text, previous->first_child->as.text)) {
+                    fail(&c, name, item->kind == AST_CONST_DECL || previous->kind == AST_CONST_DECL ?
+                         "duplicate constant or register name" : "duplicate register name");
+                    break;
+                }
+            }
+            if (c.failed) break;
+        }
         if (item->kind == AST_REGISTER || item->kind == AST_MATCH) {
             Register *r;
-            for (i = 0; i < program->count; i++)
-                if (same_name(&c, name->as.text, program->registers[i].name)) { fail(&c, name, "duplicate register name"); break; }
-            if (c.failed) break;
             r = &program->registers[program->count++];
             r->name = name->as.text;
             r->readonly = item->kind == AST_MATCH;
@@ -180,7 +221,18 @@ int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program
         } else if (item->kind == AST_RUN) has_run = 1;
     }
     for (item = tree->first_child->next_sibling; item && !c.failed; item = item->next_sibling) {
-        if (item->kind == AST_REGISTER) {
+        if (item->kind == AST_CONST_DECL) {
+            AstNode *name = item->first_child, *init = name->next_sibling;
+            EvalError e; int64_t value; Constant *constant;
+            if (!check_expr(&c, init)) break;
+            if (!constant_expr(init)) { fail(&c, init, "constant value must not depend on a register"); break; }
+            if (!evaluate_expression(init, source, NULL, &value, &e)) {
+                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message;
+                break;
+            }
+            constant = &c.constants[c.constant_count++];
+            constant->name = name->as.text; constant->type = (ValueType)init->value_type; constant->value = value;
+        } else if (item->kind == AST_REGISTER) {
             AstNode *name = item->first_child, *init = name->next_sibling;
             Register *r = &program->registers[name->register_id];
             EvalError e; int64_t value;
@@ -202,6 +254,7 @@ int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program
             if (item->first_child->value_type != VALUE_BOOLEAN) { fail(&c, item, "assertion must be Boolean"); break; }
         }
     }
+    free(c.constants);
     if (c.failed) { semantic_free(program); return 0; }
     return 1;
 }

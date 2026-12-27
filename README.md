@@ -6,13 +6,13 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Extensions follow the required language.
+The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Named constants are implemented; the other planned extensions follow.
 
 ## Planned extensions
 
 | Initial feature | Purpose |
 |---|---|
-| Named constants | Declare integer or Boolean values such as `const STEP = 2` before use. Constants take no state slots. |
+| Named constants (implemented) | Declare integer or Boolean values such as `const STEP = 2` before use. Constants take no state slots. |
 | Compound assignment | Use `+=`, `-=`, then `*=`, `/=` and `%=` with the corresponding arithmetic operators. |
 | Increment/decrement | Use `count++` or `count--` as a standalone statement. |
 | Additional arithmetic | Support multiplication, integer division and remainder with `*`, `/` and `%`. |

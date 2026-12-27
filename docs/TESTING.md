@@ -44,7 +44,7 @@ first meaningful declaration.
 
 Regex unit tests cover whole-input matching, the supported operators, invalid patterns, and wildcard alphabet expansion. The compiler integrates the engine into state generation.
 
-Semantic tests exercise declarations, types, name resolution and diagnostics.
+Semantic tests exercise declarations, types, name resolution and diagnostics, including named constants, declaration order, immutable names and checked constant expressions. An integration test compares all four generated files against an equivalent literal program.
 Evaluator tests exercise a single handler, copied input values, statement order,
 range wrapping, overflow, and short-circuit conditions. Match values are advanced before the evaluator executes each handler.
 

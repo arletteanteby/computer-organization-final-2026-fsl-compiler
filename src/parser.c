@@ -26,7 +26,7 @@ static void fail(Parser *p, const char *message)
 static Token expect(Parser *p, TokenKind kind, const char *message)
 {
     Token t = *current(p);
-    if (is(p, kind)) return take(p);
+    if (is(p, kind) || (kind == TOK_IDENTIFIER && is(p, TOK_CONST))) return take(p);
     fail(p, message);
     return t;
 }
@@ -100,7 +100,7 @@ static AstNode *primary(Parser *p)
         p->parentheses--;
         return n;
     }
-    if (is(p, TOK_IDENTIFIER)) { take(p); return node(p, AST_NAME, t); }
+    if (is(p, TOK_IDENTIFIER) || is(p, TOK_CONST)) { take(p); return node(p, AST_NAME, t); }
     if (is(p, TOK_NUMBER)) { take(p); return node(p, AST_NUMBER, t); }
     if (is(p, TOK_TRUE) || is(p, TOK_FALSE)) { take(p); return node(p, AST_BOOLEAN, t); }
     fail(p, "expected expression");
@@ -149,7 +149,7 @@ static AstNode *statement(Parser *p)
         } else p->pos = saved;
         return n;
     }
-    if (is(p, TOK_IDENTIFIER)) {
+    if (is(p, TOK_IDENTIFIER) || is(p, TOK_CONST)) {
         n = node(p, AST_ASSIGN, start);
         add(n, atom(p, AST_NAME, TOK_IDENTIFIER, "expected assignment target"));
         expect(p, TOK_ASSIGN, "expected '=' in assignment");
@@ -199,6 +199,13 @@ static AstNode *declaration(Parser *p)
     Token start = *current(p);
     AstNode *n;
     if (is(p, TOK_REG)) return register_decl(p);
+    if (is(p, TOK_CONST)) {
+        take(p); n = node(p, AST_CONST_DECL, start);
+        add(n, atom(p, AST_NAME, TOK_IDENTIFIER, "expected constant name"));
+        expect(p, TOK_ASSIGN, "expected '=' before constant value");
+        if (!p->failed) add(n, expression(p, 1));
+        return n;
+    }
     if (is(p, TOK_MATCH)) {
         take(p); n = node(p, AST_MATCH, start);
         add(n, atom(p, AST_NAME, TOK_IDENTIFIER, "expected match name"));
@@ -211,7 +218,7 @@ static AstNode *declaration(Parser *p)
         if (!p->failed) add(n, block(p));
         return n;
     }
-    fail(p, "expected register, match, handler, run, or assertion");
+    fail(p, "expected register, constant, match, handler, run, or assertion");
     return NULL;
 }
 

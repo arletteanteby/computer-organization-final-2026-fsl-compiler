@@ -14,6 +14,7 @@ int evaluate_expression(const AstNode *n, const char *source, const int64_t *val
                         int64_t *result, EvalError *error)
 {
     int64_t a, b; const AstNode *left; TokenKind op; size_t i;
+    if (n->kind == AST_CONST_VALUE) { *result = n->constant_value; return 1; }
     if (n->kind == AST_NUMBER) {
         uint64_t value = 0;
         for (i = 0; i < n->as.text.length; i++) {

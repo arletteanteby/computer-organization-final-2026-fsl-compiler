@@ -20,7 +20,7 @@ static const Keyword keywords[] = {
     {"match", TOK_MATCH}, {"on", TOK_ON}, {"if", TOK_IF},
     {"else", TOK_ELSE}, {"run", TOK_RUN}, {"repeat", TOK_REPEAT},
     {"assert", TOK_ASSERT}, {"final", TOK_FINAL}, {"true", TOK_TRUE},
-    {"false", TOK_FALSE}
+    {"false", TOK_FALSE}, {"const", TOK_CONST}
 };
 
 static int letter(char c)
@@ -142,7 +142,7 @@ static int scan_one(Lexer *lexer)
 
     token.length = lexer->pos - token.offset;
     lexer->match_context = token.kind == TOK_MATCH ? 1 :
-                           previous_context == 1 && token.kind == TOK_IDENTIFIER ? 2 : 0;
+                           previous_context == 1 && (token.kind == TOK_IDENTIFIER || token.kind == TOK_CONST) ? 2 : 0;
     if (!append(lexer, token))
         return fail(lexer, token.offset, token.line, token.column, "out of memory while storing tokens");
     return 1;

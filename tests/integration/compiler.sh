@@ -73,6 +73,52 @@ fi
 grep -F 'expected pattern atom' "$tmp/error" >/dev/null
 cmp "$tmp/matcher.saved" "$tmp/matcher.fsm"
 
+# Named constants must produce exactly the same files as literal expressions.
+mkdir "$tmp/constants" "$tmp/literals"
+cat > "$tmp/constants/input.fsl" <<'EOF'
+machine equivalent
+const ONE = 1
+const STEP = ONE + ONE
+const ENABLED = STEP == 2
+reg count : 0..3 = STEP
+reg flag : bool = ENABLED
+on a { count = count + STEP; flag = ENABLED }
+run "a"
+assert final count == 0 && flag == ENABLED
+EOF
+cat > "$tmp/literals/input.fsl" <<'EOF'
+machine equivalent
+reg count : 0..3 = 2
+reg flag : bool = true
+on a { count = count + 2; flag = true }
+run "a"
+assert final count == 0 && flag == true
+EOF
+"$FSLC_BIN" "$tmp/constants/input.fsl"
+"$FSLC_BIN" "$tmp/literals/input.fsl"
+for ext in fsm inputs map dot; do cmp "$tmp/constants/equivalent.$ext" "$tmp/literals/equivalent.$ext"; done
+"$FSM_BIN" "$tmp/constants/equivalent.fsm" "$tmp/constants/equivalent.inputs" > "$tmp/constants.simulator"
+constant_state=$(sed -n 's/.*finished successfully at state \([0-9][0-9]*\).*/\1/p' "$tmp/constants.simulator")
+test -n "$constant_state"
+grep -Fx "$constant_state count=0 flag=true" "$tmp/constants/equivalent.map" >/dev/null
+cp "$tmp/constants/equivalent.fsm" "$tmp/constants/saved.fsm"
+sed 's/const STEP = ONE + ONE/const STEP = MISSING/' "$tmp/constants/input.fsl" > "$tmp/constants/invalid.fsl"
+if "$FSLC_BIN" "$tmp/constants/invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected constant validation failure' >&2; exit 1
+fi
+grep -F 'undeclared register' "$tmp/error" >/dev/null
+cmp "$tmp/constants/saved.fsm" "$tmp/constants/equivalent.fsm"
+
+# Existing programs may still use 'const' as an identifier.
+cat > "$tmp/contextual.fsl" <<'EOF'
+machine const
+reg const : 0..1 = 0
+on a { const = const + 1 }
+run "a"
+assert final const == 1
+EOF
+"$FSLC_BIN" "$tmp/contextual.fsl"
+
 # A failed assertion must preserve all existing outputs.
 for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
 sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"
