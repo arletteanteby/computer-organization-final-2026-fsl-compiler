@@ -9,7 +9,7 @@ typedef enum {
     AST_PROGRAM, AST_REGISTER, AST_MATCH, AST_HANDLER, AST_RUN, AST_ASSERT,
     AST_BLOCK, AST_ELSE, AST_ASSIGN, AST_IF, AST_REPEAT, AST_STRING,
     AST_NAME, AST_NUMBER, AST_BOOLEAN, AST_PATTERN, AST_UNARY, AST_BINARY,
-    AST_CONST_DECL, AST_CONST_VALUE
+    AST_CONST_DECL, AST_CONST_VALUE, AST_INTEGER_VALUE
 } AstKind;
 
 /* A node owns its children; sibling links are owned by their parent.
@@ -20,7 +20,7 @@ struct AstNode {
     /* Set by semantic validation for expressions and resolved names. */
     int value_type;
     size_t register_id;
-    int64_t constant_value; /* Typed value substituted for a constant reference. */
+    int64_t constant_value; /* Value substituted for a constant or generated literal. */
     Token update_operator; /* Original assignment operator until normalized. */
     union {
         Token location; /* Constructs whose text is represented by children. */

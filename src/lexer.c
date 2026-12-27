@@ -120,6 +120,8 @@ static int scan_one(Lexer *lexer)
         case '+': case '-':
             if (lexer->pos < lexer->length && lexer->source[lexer->pos] == '=') {
                 advance(lexer); token.kind = c == '+' ? TOK_PLUS_ASSIGN : TOK_MINUS_ASSIGN;
+            } else if (lexer->pos < lexer->length && lexer->source[lexer->pos] == c) {
+                advance(lexer); token.kind = c == '+' ? TOK_INCREMENT : TOK_DECREMENT;
             } else token.kind = c == '+' ? TOK_PLUS : TOK_MINUS;
             break;
         case '.':

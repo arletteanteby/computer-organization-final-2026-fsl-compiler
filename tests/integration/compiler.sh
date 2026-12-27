@@ -154,6 +154,52 @@ fi
 grep -F 'compound assignment requires integer operands' "$tmp/error" >/dev/null
 for ext in fsm inputs map dot; do cmp "$tmp/compound/saved.$ext" "$tmp/compound/updates.$ext"; done
 
+# Increment/decrement match both explicit and compound updates.
+mkdir "$tmp/inc" "$tmp/inc-explicit" "$tmp/inc-compound"
+cat > "$tmp/inc/input.fsl" <<'EOF'
+machine steps
+reg count : 2..4 = 4
+on a { count++ }
+on b { count-- }
+on c { count++; count++; count-- }
+run "abc"
+assert final count == 2
+EOF
+cat > "$tmp/inc-explicit/input.fsl" <<'EOF'
+machine steps
+reg count : 2..4 = 4
+on a { count = count + 1 }
+on b { count = count - 1 }
+on c { count = count + 1; count = count + 1; count = count - 1 }
+run "abc"
+assert final count == 2
+EOF
+cat > "$tmp/inc-compound/input.fsl" <<'EOF'
+machine steps
+reg count : 2..4 = 4
+on a { count += 1 }
+on b { count -= 1 }
+on c { count += 1; count += 1; count -= 1 }
+run "abc"
+assert final count == 2
+EOF
+for directory in inc inc-explicit inc-compound; do "$FSLC_BIN" "$tmp/$directory/input.fsl"; done
+for ext in fsm inputs map dot; do
+    cmp "$tmp/inc/steps.$ext" "$tmp/inc-explicit/steps.$ext"
+    cmp "$tmp/inc/steps.$ext" "$tmp/inc-compound/steps.$ext"
+done
+"$FSM_BIN" "$tmp/inc/steps.fsm" "$tmp/inc/steps.inputs" > "$tmp/inc.simulator"
+inc_state=$(sed -n 's/.*finished successfully at state \([0-9][0-9]*\).*/\1/p' "$tmp/inc.simulator")
+test -n "$inc_state"
+grep -Fx "$inc_state count=2" "$tmp/inc/steps.map" >/dev/null
+for ext in fsm inputs map dot; do cp "$tmp/inc/steps.$ext" "$tmp/inc/saved.$ext"; done
+sed 's/reg count : 2..4 = 4/reg count : bool = false/' "$tmp/inc/input.fsl" > "$tmp/inc/invalid.fsl"
+if "$FSLC_BIN" "$tmp/inc/invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected invalid increment target failure' >&2; exit 1
+fi
+grep -F 'compound assignment requires integer operands' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do cmp "$tmp/inc/saved.$ext" "$tmp/inc/steps.$ext"; done
+
 # A failed assertion must preserve all existing outputs.
 for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
 sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"

@@ -152,11 +152,19 @@ static AstNode *statement(Parser *p)
     if (is(p, TOK_IDENTIFIER) || is(p, TOK_CONST)) {
         n = node(p, AST_ASSIGN, start);
         add(n, atom(p, AST_NAME, TOK_IDENTIFIER, "expected assignment target"));
-        if (is(p, TOK_ASSIGN) || is(p, TOK_PLUS_ASSIGN) || is(p, TOK_MINUS_ASSIGN)) {
+        if (is(p, TOK_INCREMENT) || is(p, TOK_DECREMENT)) {
             Token op = take(p);
+            AstNode *one = node(p, AST_INTEGER_VALUE, op);
             if (n) n->update_operator = op;
-        } else fail(p, "expected assignment operator");
-        if (!p->failed) add(n, expression(p, 1));
+            if (one) one->constant_value = 1;
+            add(n, one);
+        } else {
+            if (is(p, TOK_ASSIGN) || is(p, TOK_PLUS_ASSIGN) || is(p, TOK_MINUS_ASSIGN)) {
+                Token op = take(p);
+                if (n) n->update_operator = op;
+            } else fail(p, "expected assignment operator");
+            if (!p->failed) add(n, expression(p, 1));
+        }
         return n;
     }
     fail(p, "expected assignment or 'if'");

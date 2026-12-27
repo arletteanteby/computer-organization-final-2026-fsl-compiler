@@ -83,6 +83,10 @@ static void invalid(void)
     expect_failure("\n# introduction\nreg x : 0..1 = 0\nmachine m\n", "expected 'machine' as the first declaration", 3);
     expect_failure("machine m\non a { x = }\n", "expected expression", 2);
     expect_failure("machine m\non a { x += }\n", "expected expression", 2);
+    expect_failure("machine m\non a { x = x++ }\n", "expected statement separator or '}'", 2);
+    expect_failure("machine m\non a { ++x }\n", "expected assignment or 'if'", 2);
+    expect_failure("machine m\non a { x++ + 1 }\n", "expected statement separator or '}'", 2);
+    expect_failure("machine m\non a { x++ x-- }\n", "expected statement separator or '}'", 2);
     expect_failure("machine m\non a { x = 1 += 2 }\n", "expected statement separator or '}'", 2);
     expect_failure("machine m\non a { x = 1 y = 2 }\n", "expected statement separator or '}'", 2);
     expect_failure("machine m\non a { x = 1\n", "expected '}' to close block", 3);

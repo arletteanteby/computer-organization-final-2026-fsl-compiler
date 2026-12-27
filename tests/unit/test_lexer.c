@@ -115,10 +115,12 @@ static void expect_error(const char *source, const char *message, size_t line, s
 
 static void compound_tokens(void)
 {
-    const char *source = "x+=1 x-=2 x+1 x-1 match const /a/";
+    const char *source = "x+=1 x-=2 x++ x-- x+1 x-1 match const /a/";
     const Expected expected[] = {
         {TOK_IDENTIFIER,"x"},{TOK_PLUS_ASSIGN,"+="},{TOK_NUMBER,"1"},
         {TOK_IDENTIFIER,"x"},{TOK_MINUS_ASSIGN,"-="},{TOK_NUMBER,"2"},
+        {TOK_IDENTIFIER,"x"},{TOK_INCREMENT,"++"},
+        {TOK_IDENTIFIER,"x"},{TOK_DECREMENT,"--"},
         {TOK_IDENTIFIER,"x"},{TOK_PLUS,"+"},{TOK_NUMBER,"1"},
         {TOK_IDENTIFIER,"x"},{TOK_MINUS,"-"},{TOK_NUMBER,"1"},
         {TOK_MATCH,"match"},{TOK_CONST,"const"},{TOK_PATTERN,"/a/"},{TOK_EOF,""}

@@ -81,6 +81,7 @@ static int check_expr(Check *c, AstNode *n)
         }
         return resolve(c, n);
     }
+    if (n->kind == AST_INTEGER_VALUE) { n->value_type = VALUE_INTEGER; return 1; }
     if (n->kind == AST_NUMBER) { n->value_type = VALUE_INTEGER; return number(c, n, &ignored); }
     if (n->kind == AST_BOOLEAN) { n->value_type = VALUE_BOOLEAN; return 1; }
     if (n->kind == AST_UNARY) {
@@ -116,7 +117,7 @@ static int constant_expr(const AstNode *n)
     return 1;
 }
 
-/* Replace x += e with x = x + e only after both sides are checked.
+/* Replace x += e or x++ with an ordinary assignment after checking types.
  * The assignment owns both new nodes; on failure the original tree is intact. */
 static int normalize_update(Check *c, AstNode *assignment)
 {
@@ -131,7 +132,8 @@ static int normalize_update(Check *c, AstNode *assignment)
     read->kind = AST_NAME; read->as.text = target->as.text;
     read->register_id = target->register_id; read->value_type = VALUE_INTEGER;
     binary->kind = AST_BINARY; binary->as.op = assignment->update_operator;
-    binary->as.op.kind = binary->as.op.kind == TOK_PLUS_ASSIGN ? TOK_PLUS : TOK_MINUS;
+    binary->as.op.kind = (binary->as.op.kind == TOK_PLUS_ASSIGN || binary->as.op.kind == TOK_INCREMENT)
+                         ? TOK_PLUS : TOK_MINUS;
     binary->value_type = VALUE_INTEGER;
     binary->first_child = read; binary->last_child = expr; read->next_sibling = expr;
     target->next_sibling = binary; assignment->last_child = binary;
