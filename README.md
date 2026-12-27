@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The lexer, parser, semantic validation, single-handler evaluator, and deterministic state generation are implemented and tested for programs without match registers. Match evaluation, run/assertion execution, and production output generation remain planned. Build the required language and verify simulator compatibility before adding extensions. The usage commands below describe the target interface.
+The compiler builds and handles the required language for programs without match registers. It generates the four output files, executes runs and checks final assertions. Match evaluation remains planned for milestone seven; extensions follow the required language.
 
 ## Planned extensions
 
@@ -34,7 +34,7 @@ The compiler will produce `<machine>.fsm`, `<machine>.inputs`, `<machine>.map`, 
 
 ## First milestone
 
-Keep the supplied simulator in a sibling directory. Run `make` and `make test` there first. This repository has a setup-stage Makefile and a small test harness. Compiler build targets will become available when source is added; currently they report that the build is unavailable. See [testing instructions](docs/TESTING.md) for the checks available now.
+Keep the supplied simulator in a sibling directory. Run `make` and `make test` there first. This repository has compiler build and test targets; see [testing instructions](docs/TESTING.md).
 
 | Target | Purpose |
 |---|---|
@@ -42,8 +42,8 @@ Keep the supplied simulator in a sibling directory. Run `make` and `make test` t
 | `make clean` | Remove only project build products |
 | `make test` | Run C unit tests and shell integration tests |
 | `make test-sanitize` | Run unit tests with supported sanitizers |
-| `make debug` | Build with debugging symbols |
-| `make sanitize` | Build with address and undefined-behavior checks where supported |
+| `make debug` | Build `build/debug/fslc` with debugging symbols |
+| `make sanitize` | Build `build/sanitize/fslc` with supported sanitizers |
 | `make check` | Build, run the regression suite and check simulator compatibility |
 | `make simulator-check` | Check the supplied simulator's turnstile fixture |
 

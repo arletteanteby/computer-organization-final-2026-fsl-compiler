@@ -6,4 +6,5 @@ set -eu
 ./build/test/test_parser
 ./build/test/test_semantic
 ./build/test/test_fsm
+./build/test/test_run
 sh tests/integration/print_ast.sh

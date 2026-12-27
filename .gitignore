@@ -1,4 +1,5 @@
 /build/
 /fslc
+/fslc.dSYM/
 /reference/
 .DS_Store

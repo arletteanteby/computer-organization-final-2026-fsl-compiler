@@ -1,19 +1,17 @@
 # Testing
 
-The lexer, parser, semantic validation, single-handler evaluator, and state
-generation are implemented and tested. The complete `fslc` compiler does not
-exist yet.
+The compiler supports programs without match registers, including runs, final
+assertions, and the four output files. Match execution remains a later milestone.
 
-- `make test` builds and runs lexer, parser, semantic, evaluator, and state
-  generation C unit tests and AST printer integration tests.
+- `make test` builds and runs C unit tests and AST printer integration tests.
 - `make test-sanitize` runs the C unit tests with address and
   undefined-behavior sanitizers, where supported. Its binaries are separate
   from the normal tests.
-- `make simulator-check` runs the supplied simulator's turnstile fixture and a
-  test-only serialization of generated turnstile transitions. It compares the
-  transitions, simulator final state, and expected final register values. The
-  default simulator location is `../fsm`.
-- `make check` runs both checks. It cannot build a compiler until source exists.
+- `make simulator-check` checks the supplied simulator, the test-only generated
+  transitions, and the compiler's four turnstile output files. It also tests
+  validation failures and output rollback. The default simulator location is
+  `../fsm`.
+- `make check` runs both checks and builds `fslc`.
 - `make -C ../fsm test` runs the simulator's own test suite separately.
 
 Override the simulator location if needed, for example:
@@ -23,18 +21,15 @@ make simulator-check FSM_DIR=/path/to/fsm FSM_BIN=/path/to/fsm/fsm
 ```
 
 `FSM_DIR` supplies the simulator's fixture paths; `FSM_BIN` selects the
-executable. The simulator stays outside this repository. Once the compiler can
-generate output, integration tests will also compare the simulator's final
-state with the generated map and expected result once map output exists.
+executable. The simulator stays outside this repository. Integration tests
+compare the simulator's final state with the generated map and expected result.
 
-When output generation is implemented, include an integration test that
-compiles `example.fsl` containing `machine turnstile` and verifies that all
-four outputs are named `turnstile.*` in the source file's directory.
+The compiler integration test compiles `input.fsl` containing
+`machine turnstile` and checks all four `turnstile.*` files beside the source.
 
-`make`, `make debug`, and `make sanitize` intentionally report that no compiler
-build exists yet. `make clean` removes the project's `build/` directory only.
-When source is added, normal, debug, and supported sanitizer builds will use
-separate build directories.
+`make` builds `./fslc`. `make debug` builds `build/debug/fslc`;
+`make sanitize` builds `build/sanitize/fslc` where sanitizers are supported.
+`make clean` removes project build products, including `fslc` and `build/`.
 
 To inspect a parsed program, run:
 
@@ -56,5 +51,17 @@ match registers cannot yet be evaluated; matcher execution is milestone seven.
 State generation tests check exact turnstile numbering, discovery parent links,
 alphabet ordering, unreachable configurations, empty alphabets, and the
 100-transition boundary. Match-containing programs are rejected by generation
-until matcher state is available. The simulator integration uses a test-only
-adapter; it does not implement or test the production output files.
+until matcher state is available.
+
+Run tests cover nested and empty repeats, false assertions, and oversized
+counts. Integration tests compare exact output files and check that existing
+outputs survive failed validation and an injected installation failure. A
+second injected failure verifies that an unrestored backup is retained and its
+path reported. Four separate file replacements cannot be atomic as a group;
+if recovery itself fails, inspect the reported recovery copies.
+
+Publication rejects an output path that is the source path. Since portable C11
+does not provide a file-identity check, it also conservatively rejects an
+existing output whose bytes exactly match the source: that output could be the
+target of a source symlink. This can reject two distinct files with identical
+contents; neither file is changed when that happens.

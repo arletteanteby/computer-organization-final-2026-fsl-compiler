@@ -1,0 +1,149 @@
+#!/bin/sh
+set -eu
+: "${FSM_DIR:=../fsm}"
+: "${FSM_BIN:=$FSM_DIR/fsm}"
+: "${FSLC_BIN:=./fslc}"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+cat > "$tmp/input.fsl" <<'EOF'
+machine turnstile
+reg credit : 0..1 = 0
+reg locked : bool = true
+on c { if credit == 1 { locked = false; credit = 0 } else { credit = credit + 1 } }
+on p { locked = true }
+run "c" repeat 1 { "c" repeat 1 { "p" } }
+assert final credit == 0 && locked == true
+EOF
+"$FSLC_BIN" "$tmp/input.fsl"
+cmp "$FSM_DIR/tests/cases/turnstile.fsm" "$tmp/turnstile.fsm"
+printf 'c\nc\np\n' > "$tmp/expected.inputs"
+cmp "$tmp/expected.inputs" "$tmp/turnstile.inputs"
+cat > "$tmp/expected.map" <<'EOF'
+0 credit=0 locked=true
+1 credit=1 locked=true
+2 credit=0 locked=false
+3 credit=1 locked=false
+EOF
+cmp "$tmp/expected.map" "$tmp/turnstile.map"
+cat > "$tmp/expected.dot" <<'EOF'
+digraph fsm {
+  0 [label="0\ncredit=0\nlocked=true"];
+  1 [label="1\ncredit=1\nlocked=true"];
+  2 [label="2\ncredit=0\nlocked=false"];
+  3 [label="3\ncredit=1\nlocked=false"];
+  0 -> 1 [label="c"];
+  0 -> 0 [label="p"];
+  1 -> 2 [label="c"];
+  1 -> 1 [label="p"];
+  2 -> 3 [label="c"];
+  2 -> 0 [label="p"];
+  3 -> 2 [label="c"];
+  3 -> 1 [label="p"];
+}
+EOF
+cmp "$tmp/expected.dot" "$tmp/turnstile.dot"
+"$FSM_BIN" "$tmp/turnstile.fsm" "$tmp/turnstile.inputs" > "$tmp/simulator"
+grep -Fx 'after 3 steps, state machine finished successfully at state 0' "$tmp/simulator" >/dev/null
+grep -Fx '0 credit=0 locked=true' "$tmp/turnstile.map" >/dev/null
+
+# A failed assertion must preserve all existing outputs.
+for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
+sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"
+if "$FSLC_BIN" "$tmp/invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected assertion failure' >&2; exit 1; fi
+grep -F 'final assertion is false' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; done
+"$FSLC_BIN" "$tmp/input.fsl"
+for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; done
+
+# Fail the second installation after all four backups have been made.
+if FSL_TEST_FAIL_RENAME=6 ./build/test/fslc_fault "$tmp/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected installation failure' >&2; exit 1
+fi
+grep -F 'cannot install output file' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; done
+if find "$tmp" -name '*.fslc-stage.*' -o -name '*.fslc-backup.*' | grep . >/dev/null; then
+    echo 'unexpected staging or backup file' >&2; exit 1
+fi
+
+# Failed restoration retains the original in a named recovery file.
+mkdir "$tmp/recovery"
+cp "$tmp/input.fsl" "$tmp/recovery/input.fsl"
+for ext in fsm inputs map dot; do cp "$tmp/saved.$ext" "$tmp/recovery/turnstile.$ext"; done
+if FSL_TEST_FAIL_RENAME=6,8 ./build/test/fslc_fault "$tmp/recovery/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected recovery failure' >&2; exit 1
+fi
+grep -F 'recovery copy retained at' "$tmp/error" >/dev/null
+cmp "$tmp/saved.inputs" "$tmp/recovery/turnstile.inputs.fslc-backup.0"
+for ext in fsm map dot; do cmp "$tmp/saved.$ext" "$tmp/recovery/turnstile.$ext"; done
+
+# Empty run, no run, zero repeats, and oversized repeat counts.
+cat > "$tmp/empty.fsl" <<'EOF'
+machine empty
+run repeat 1000000000 { "" } ""
+assert final true
+EOF
+"$FSLC_BIN" "$tmp/empty.fsl"
+test ! -s "$tmp/empty.inputs"
+cat > "$tmp/norun.fsl" <<'EOF'
+machine norun
+EOF
+"$FSLC_BIN" "$tmp/norun.fsl"
+test ! -s "$tmp/norun.inputs"
+cat > "$tmp/too_big.fsl" <<'EOF'
+machine too_big
+run repeat 999999999999999999999999999999999 { "a" }
+EOF
+if "$FSLC_BIN" "$tmp/too_big.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected oversized repeat failure' >&2; exit 1; fi
+grep -F 'repeat count is too large' "$tmp/error" >/dev/null
+test ! -e "$tmp/too_big.fsm"
+
+# Compile-time errors do not publish any files in a fresh directory.
+mkdir "$tmp/errors"
+cat > "$tmp/errors/bad.fsl" <<'EOF'
+machine bad
+reg flag : bool = 1
+EOF
+if "$FSLC_BIN" "$tmp/errors/bad.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected type failure' >&2; exit 1; fi
+grep -F 'initial value has the wrong type' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do test ! -e "$tmp/errors/bad.$ext"; done
+
+cat > "$tmp/errors/overflow.fsl" <<'EOF'
+machine overflow
+reg x : 0..100 = 0
+on a { x = x + 1 }
+EOF
+if "$FSLC_BIN" "$tmp/errors/overflow.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected transition limit failure' >&2; exit 1; fi
+grep -F 'more than 100 transitions' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do test ! -e "$tmp/errors/overflow.$ext"; done
+
+# A source file whose name conflicts with an output must remain unchanged.
+cat > "$tmp/source.fsm" <<'EOF'
+machine source
+EOF
+cp "$tmp/source.fsm" "$tmp/source.saved"
+if "$FSLC_BIN" "$tmp/source.fsm" > "$tmp/out" 2> "$tmp/error"; then echo 'expected source path conflict' >&2; exit 1; fi
+grep -F 'output path would overwrite the source file' "$tmp/error" >/dev/null
+cmp "$tmp/source.saved" "$tmp/source.fsm"
+
+# A source symlink pointing to an output must not lose the source contents.
+cat > "$tmp/alias.fsm" <<'EOF'
+machine alias
+EOF
+ln -s alias.fsm "$tmp/alias.fsl"
+cp "$tmp/alias.fsm" "$tmp/alias.saved"
+if "$FSLC_BIN" "$tmp/alias.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected source alias conflict' >&2; exit 1; fi
+grep -F 'refusing possible source alias' "$tmp/error" >/dev/null
+cmp "$tmp/alias.saved" "$tmp/alias.fsm"
+
+# Existing directories are not moved or replaced by output publication.
+mkdir "$tmp/directory.dot"
+cat > "$tmp/directory.fsl" <<'EOF'
+machine directory
+EOF
+if "$FSLC_BIN" "$tmp/directory.fsl" > "$tmp/out" 2> "$tmp/error"; then echo 'expected directory output failure' >&2; exit 1; fi
+test -d "$tmp/directory.dot"
+test ! -e "$tmp/directory.fsm"
+test ! -e "$tmp/directory.inputs"
+test ! -e "$tmp/directory.map"
+printf '%s\n' 'PASS: compiler output, assertions, simulator, and rollback integration tests'

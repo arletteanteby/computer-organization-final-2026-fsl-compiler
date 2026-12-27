@@ -5,10 +5,24 @@ FSM_BIN ?= $(FSM_DIR)/fsm
 
 .PHONY: all clean test test-sanitize debug sanitize check simulator-check
 
-# The compiler will be added in later milestones. Do not create a dummy binary.
-all debug sanitize:
-	@printf '%s\n' 'No compiler sources yet; the compiler build is not available.'
-	@exit 1
+all: fslc
+
+COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c
+COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h
+
+fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
+
+build/debug/fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
+	@mkdir -p build/debug
+	$(CC) $(CPPFLAGS) $(CFLAGS) -g -O0 -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
+debug: build/debug/fslc
+sanitize: build/sanitize/fslc
 
 build/test/test_lexer: src/lexer.c include/lexer.h tests/unit/test_lexer.c
 	@mkdir -p build/test
@@ -45,28 +59,42 @@ build/test/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/test
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(FSM_SOURCES) tests/unit/test_fsm.c $(LDFLAGS) $(LDLIBS) -o $@
 
+build/test/test_run: $(FSM_SOURCES) src/run.c $(FSM_HEADERS) include/run.h tests/unit/test_run.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(FSM_SOURCES) src/run.c tests/unit/test_run.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_run: $(FSM_SOURCES) src/run.c $(FSM_HEADERS) include/run.h tests/unit/test_run.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) src/run.c tests/unit/test_run.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
 build/test/generate_turnstile: $(FSM_SOURCES) $(FSM_HEADERS) tests/integration/generate_turnstile.c
 	@mkdir -p build/test
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(FSM_SOURCES) tests/integration/generate_turnstile.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/test/fslc_fault: $(COMPILER_SOURCES) $(COMPILER_HEADERS) tests/integration/output_fault.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DFSL_OUTPUT_TESTING -Iinclude $(COMPILER_SOURCES) tests/integration/output_fault.c $(LDFLAGS) $(LDLIBS) -o $@
 
 build/sanitize/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) tests/unit/test_fsm.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/print_ast
+test: build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm
+test-sanitize: build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
 	@./build/sanitize/test_lexer
 	@./build/sanitize/test_parser
 	@./build/sanitize/test_semantic
 	@./build/sanitize/test_fsm
+	@./build/sanitize/test_run
 
-simulator-check: build/test/generate_turnstile
+simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/simulator.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/generated_fsm.sh
+	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/compiler.sh
 
 check: test simulator-check
 
 clean:
-	rm -rf build
+	rm -rf build fslc fslc.dSYM
