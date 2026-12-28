@@ -69,3 +69,51 @@ Keep the supplied simulator in a sibling directory. Run `make` and `make test` t
 - The assignment requires a public GitHub repository; keep private during development only if appropriate, and verify visibility before submission.
 
 See [architecture and implementation plan](docs/ARCHITECTURE.md) for design choices, requirements, and extension milestones. [AGENTS.md](AGENTS.md) provides coding-assistant guidance.
+
+## Example machines
+
+The `examples/` directory contains three original FSL programs. Their event
+mappings and allocations are simplified teaching models. Each includes a run
+and final assertions; all compile in default mode and fit the simulator's
+100-transition limit.
+
+| Example | Inputs | Registers and demonstration | Features |
+|---|---|---|---|
+| `desert.fsl` | `h` hunger, `w` thirst, `m` manna, `q` quail, `g` Golden Calf, `s` spies, `k` Korach, `p` punishment, `r` repentance, `i` Moshe's intercession, `d` forgiveness, `l` second Luchot, `f` renewed faith | One `condition` register cycles among six behavioral states. Its demonstration follows hunger and provision, the Golden Calf, and the spies. This is not a complete historical account. | Named constants, conditional transitions, cycles, self-loops and assertions. |
+| `shofar.fsl` | `t` tekiah, `s` shevarim, `r` teruah | Read-only `complete` recognizes one or more full `tsrt`, `tst` or `trt` combinations. The run demonstrates 30 individual sounds. | Regex alternation and repetition, hidden DFA progress, accepting and dead states, and optional minimization. |
+| `maasrot.fsl` | `t` terumah gedolah, `r` ma'aser rishon, `l` the Levi's terumah, `m` second tithe | `year` and `step` track the six-year cycle; `grain`, `kohen` and `levi` record current-year allocations; `sheni` and `ani` accumulate the second tithe. Each harvest is 5,000 units. | Named constants, arithmetic and `%`, compound assignments, increments, nested conditions and sequential assignments. |
+
+The desert demonstration run is `hqm gprdl sidp` (spaces separate the three
+source strings): hunger, quail and manna; the Golden Calf, punishment,
+repentance, forgiveness and the second Luchot; then the spies, intercession,
+forgiveness and punishment. Under the approved transition table, `p` changes
+`SINNING` to `PUNISHED` but is a self-loop in `FORGIVEN`. Consequently this
+run ends in `FORGIVEN`, which the final assertion checks. The transition table
+also permits recurring cycles.
+
+The ma'asrot example is a simplified teaching model, not practical halachic
+guidance. It uses 2% for terumah gedolah and whole-unit arithmetic; each year
+ends with 149 units for the Kohen, 441 for the Levi, 441 for the applicable
+second tithe, and 3,969 unrestricted units.
+
+To avoid putting generated files in the repository, compile a temporary copy:
+
+```sh
+make
+make -C ../fsm
+example_dir=$(mktemp -d)
+cp examples/shofar.fsl "$example_dir/"
+./fslc "$example_dir/shofar.fsl"
+../fsm/fsm "$example_dir/shofar.fsm" "$example_dir/shofar.inputs"
+cat "$example_dir/shofar.map"
+# Optional: compare the smaller matcher DFA and combined machine.
+./fslc --minimize "$example_dir/shofar.fsl"
+# Optional, if Graphviz is installed:
+dot -Tsvg "$example_dir/shofar.dot" -o "$example_dir/shofar.svg"
+```
+
+Replace `shofar` with `desert` or `maasrot` to try the others. The simulator
+reports a state number; use the corresponding `.map` entry to interpret it.
+The default shofar machine has 9 states and 27 transitions; `--minimize`
+reduces it to 6 states and 18 transitions. Default desert has 6 states and 78
+transitions; ma'asrot has 25 states and exactly 100 transitions.

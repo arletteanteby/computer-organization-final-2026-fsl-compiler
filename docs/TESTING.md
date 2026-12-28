@@ -8,7 +8,7 @@ The compiler supports match registers, runs, final assertions, and the four outp
   from the normal tests.
 - `make simulator-check` checks the supplied simulator, the test-only generated
   transitions, and the compiler's four turnstile output files. It also tests
-  validation failures, output rollback, and optional regex DFA minimization. The default simulator location is
+  validation failures, output rollback, optional regex DFA minimization, and the three original example machines. The default simulator location is
   `../fsm`.
 - `make check` runs both checks and builds `fslc`.
 - `make -C ../fsm test` runs the simulator's own test suite separately.
@@ -76,3 +76,10 @@ transition limits, unchanged existing files, and the unmodified simulator.
 Default and optimized state IDs may differ, so integration tests compare the
 visible values at the simulator's final state rather than requiring equal IDs.
 See the architecture document for measured examples and algorithm complexity.
+
+The example integration tests compile temporary copies in default and minimized
+modes, check all four output files, compare simulator final states with maps,
+and exercise alternative and invalid inputs. They check the complete approved
+desert transition table, shofar's minimized state mapping, and ma'asrot's
+out-of-order self-loops and annual allocations. If Graphviz `dot` is installed,
+the tests also render each generated diagram to temporary SVG files.
