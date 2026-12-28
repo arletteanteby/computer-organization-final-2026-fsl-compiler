@@ -185,7 +185,7 @@ void semantic_free(SemanticProgram *program)
     memset(program, 0, sizeof(*program));
 }
 
-int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program, SemanticError *error)
+int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticProgram *program, SemanticError *error, int minimize)
 {
     AstNode *item; size_t capacity = 0, constant_capacity = 0, i; int has_run = 0;
     Check c = {source, program, error, 0, NULL, 0};
@@ -239,6 +239,16 @@ int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program
                     c.failed = 1;
                     error->line = pattern.line; error->column = pattern.column + 1 + offset;
                     error->message = message; break;
+                }
+                r->original_matcher_count = r->matcher.count;
+                if (minimize) {
+                    Regex smaller;
+                    if (!regex_minimize(&r->matcher, &smaller)) {
+                        fail(&c, name->next_sibling, "out of memory while minimizing pattern");
+                        break;
+                    }
+                    regex_free(&r->matcher);
+                    r->matcher = smaller;
                 }
                 r->initial = r->matcher.accepting[0];
             }
@@ -294,4 +304,9 @@ int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program
     free(c.constants);
     if (c.failed) { semantic_free(program); return 0; }
     return 1;
+}
+
+int semantic_analyze(AstNode *tree, const char *source, SemanticProgram *program, SemanticError *error)
+{
+    return semantic_analyze_with_options(tree, source, program, error, 0);
 }

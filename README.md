@@ -6,7 +6,7 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Named constants, update shorthands, and additional arithmetic are implemented.
+The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Named constants, update shorthands, additional arithmetic, and optional regex DFA minimization are implemented.
 
 ## Planned extensions
 
@@ -16,8 +16,9 @@ The compiler handles required FSL programs, including match registers. It genera
 | Compound assignment (implemented) | Use `+=`, `-=`, `*=`, `/=` and `%=`. |
 | Increment/decrement (implemented) | Use `count++` or `count--` as a standalone statement. |
 | Additional arithmetic (implemented) | Support multiplication, integer division and remainder with `*`, `/` and `%`. |
+| Regex DFA minimization (implemented) | Optionally reduce equivalent matcher states with `--minimize`. |
 
-These are four planned features. For the three-extension requirement, count the two update shorthands together unless the professor confirms they qualify separately.
+These are five implemented features. For the three-extension requirement, count the two update shorthands together unless the professor confirms they qualify separately; confirm how optional DFA minimization is graded.
 
 Normalization translates update shorthand into ordinary assignments. Named constant initializers are evaluated during compilation; general constant folding remains planned separately from the language features above.
 
@@ -29,6 +30,17 @@ Execution tracing, Graphviz execution path highlighting, source-level tracing, r
 make
 ./fslc examples/turnstile.fsl
 ```
+
+To minimize each regex DFA before generating the machine, use:
+
+```sh
+./fslc --minimize examples/turnstile.fsl
+```
+
+The option reports each matcher’s DFA state reduction and the generated combined
+FSM size on standard error. It is optional so ordinary compilation preserves
+its existing states and numbering. It does not minimize the final combined FSM
+or change the simulator’s 100-transition limit.
 
 The compiler will produce `<machine>.fsm`, `<machine>.inputs`, `<machine>.map`, and `<machine>.dot` in the source file's directory. The first two will run with the supplied simulator. Graphviz can render the DOT file.
 

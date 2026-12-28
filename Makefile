@@ -7,7 +7,7 @@ FSM_BIN ?= $(FSM_DIR)/fsm
 
 all: fslc
 
-COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c
+COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c
 COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h
 
 fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
@@ -24,13 +24,13 @@ build/sanitize/fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
 debug: build/debug/fslc
 sanitize: build/sanitize/fslc
 
-build/test/test_regex: src/regex.c include/regex.h tests/unit/test_regex.c
+build/test/test_regex: src/regex.c src/regex_minimize.c include/regex.h tests/unit/test_regex.c
 	@mkdir -p build/test
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/regex.c tests/unit/test_regex.c $(LDFLAGS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DFSL_REGEX_MINIMIZE_TESTING -Iinclude src/regex.c src/regex_minimize.c tests/unit/test_regex.c $(LDFLAGS) $(LDLIBS) -o $@
 
-build/sanitize/test_regex: src/regex.c include/regex.h tests/unit/test_regex.c
+build/sanitize/test_regex: src/regex.c src/regex_minimize.c include/regex.h tests/unit/test_regex.c
 	@mkdir -p build/sanitize
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/regex.c tests/unit/test_regex.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_REGEX_MINIMIZE_TESTING -Iinclude src/regex.c src/regex_minimize.c tests/unit/test_regex.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
 build/test/test_lexer: src/lexer.c include/lexer.h tests/unit/test_lexer.c
 	@mkdir -p build/test
@@ -52,15 +52,15 @@ build/sanitize/test_parser: src/lexer.c src/parser.c src/ast.c include/lexer.h i
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c tests/unit/test_parser.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-build/test/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
+build/test/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
 	@mkdir -p build/test
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) $(LDLIBS) -o $@
 
-build/sanitize/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
+build/sanitize/test_semantic: src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h tests/unit/test_semantic.c
 	@mkdir -p build/sanitize
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c tests/unit/test_semantic.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-FSM_SOURCES = src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/evaluator.c src/state_store.c src/fsm.c
+FSM_SOURCES = src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c
 FSM_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h
 
 build/test/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
@@ -102,6 +102,7 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/simulator.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/generated_fsm.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/compiler.sh
+	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/minimization.sh
 
 check: test simulator-check
 

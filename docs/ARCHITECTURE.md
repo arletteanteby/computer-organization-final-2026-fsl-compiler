@@ -161,7 +161,7 @@ For each state in discovery order, for each alphabet letter in sorted order: cop
 | Constant folding | Include after semantic checks; preserve source metadata and FSL arithmetic semantics |
 | Linear state lookup behind an interface | Include |
 | Eager regex DFA construction | Include |
-| Regex DFA minimization (Moore partition refinement) | Deferred until DFA sizes are measured. Verify equivalence and state numbering before adoption |
+| Regex DFA minimization (Moore partition refinement) | Optional with `--minimize`; default remains unchanged |
 | Hash-based lookup | Future advancement |
 | Mixed-radix configuration encoding | Future advancement |
 | Bit packing | Future advancement |
@@ -169,6 +169,42 @@ For each state in discovery order, for each alphabet letter in sorted order: cop
 | Lazy DFA construction | Not planned; complete exploration generally needs all reachable matcher states |
 | Dead code elimination | Explicitly excluded |
 | Full bytecode VM | Not planned; use a normalized typed AST and recursive evaluation |
+
+## Optional regex DFA minimization
+
+`--minimize` minimizes each compiled regex DFA before combined FSM generation.
+Default compilation does not run the minimizer, preserving its existing
+numbering and output. Minimization keeps the original alphabet metadata and
+compares transitions for all 26 letters, including letters introduced by other
+matchers, handlers, or run items. It does not minimize the combined FSM or alter
+the 100-transition limit.
+
+Moore refinement first finds states reachable from DFA state 0. It separates
+accepting from non-accepting states, then repeatedly splits blocks when states
+have transitions into different blocks on any letter. Refinement stops when no
+block splits. Each block becomes a state of a new DFA. The initial block is
+numbered 0; BFS over quotient states and alphabetically ordered letters assigns
+the remaining IDs deterministically. The old DFA is freed only after a complete
+replacement has been built. On allocation failure, temporary and partial
+storage is freed and the original DFA remains unchanged.
+
+For `n` reachable states and `k = 26` letters, the straightforward signature
+comparisons take O(k*n^3) time in the worst case and O(n) temporary space; the
+new transition table occupies O(k*n) space. This is separate from the compiler's
+BFS, which explores reachable combinations of register and matcher states and
+identifies equal configurations. DFA minimization groups matcher states with
+identical future acceptance behavior, so the combined FSM can have fewer states
+and different numbering in optimized mode even though BFS remains deterministic.
+
+Measured on match-only machines with the current construction: `/a|b/` has
+4 DFA states and 8 combined transitions by default, versus 3 states and 6
+transitions with minimization. `/.*(a|b)/` has 4 DFA states by default and 2
+after minimization; its minimized combined machine has 52 transitions, while
+the default exceeds the 100-transition limit. `/.*abc/` reduces from 5 DFA
+states to 4; all 26 letters still require 104 combined transitions for the
+match-only machine, so optimized compilation also reports the limit. The tool
+reports matcher and combined counts separately and does not estimate a combined
+reduction when only one mode was compiled.
 
 ## Matcher and run behavior
 

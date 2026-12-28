@@ -14,6 +14,7 @@ typedef struct {
     int64_t low, high, initial;
     Regex matcher; /* Owned DFA for read-only match registers. */
     size_t matcher_index;
+    size_t original_matcher_count; /* DFA size before optional minimization. */
 } Register;
 
 typedef struct {
@@ -34,6 +35,10 @@ typedef struct {
  * storage; diagnostics and any AST annotations remain available. */
 int semantic_analyze(AstNode *tree, const char *source,
                      SemanticProgram *program, SemanticError *error);
+/* As above, optionally minimize each matcher after compilation. */
+int semantic_analyze_with_options(AstNode *tree, const char *source,
+                                  SemanticProgram *program, SemanticError *error,
+                                  int minimize);
 void semantic_free(SemanticProgram *program);
 
 #endif

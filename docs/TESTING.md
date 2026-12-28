@@ -8,7 +8,7 @@ The compiler supports match registers, runs, final assertions, and the four outp
   from the normal tests.
 - `make simulator-check` checks the supplied simulator, the test-only generated
   transitions, and the compiler's four turnstile output files. It also tests
-  validation failures and output rollback. The default simulator location is
+  validation failures, output rollback, and optional regex DFA minimization. The default simulator location is
   `../fsm`.
 - `make check` runs both checks and builds `fslc`.
 - `make -C ../fsm test` runs the simulator's own test suite separately.
@@ -64,3 +64,15 @@ does not provide a file-identity check, it also conservatively rejects an
 existing output whose bytes exactly match the source: that output could be the
 target of a source symlink. This can reject two distinct files with identical
 contents; neither file is changed when that happens.
+
+Optional minimization is exercised with `./fslc --minimize input.fsl`. Tests
+compare default output against fixed pre-extension fixtures and check DFA
+equivalence by BFS over pairs of original and minimized states for all 26
+letters. Constructed DFAs cover equivalent accepting and rejecting states,
+unreachable and dead states, single-state and uniformly accepting/rejecting
+machines; injected allocation failures test cleanup. Integration tests cover
+multiple match registers, handlers, assertions, no matchers, CLI errors,
+transition limits, unchanged existing files, and the unmodified simulator.
+Default and optimized state IDs may differ, so integration tests compare the
+visible values at the simulator's final state rather than requiring equal IDs.
+See the architecture document for measured examples and algorithm complexity.
