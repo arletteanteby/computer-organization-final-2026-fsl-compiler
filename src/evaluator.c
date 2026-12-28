@@ -46,6 +46,17 @@ int evaluate_expression(const AstNode *n, const char *source, const int64_t *val
         if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b))
             return error_at(n, error, "integer overflow in subtraction");
         *result = a - b; return 1;
+    case TOK_STAR:
+        if ((a > 0 && b > 0 && a > INT64_MAX / b) ||
+            (a > 0 && b < 0 && b < INT64_MIN / a) ||
+            (a < 0 && b > 0 && a < INT64_MIN / b) ||
+            (a < 0 && b < 0 && a < INT64_MAX / b))
+            return error_at(n, error, "integer overflow in multiplication");
+        *result = a * b; return 1;
+    case TOK_SLASH: case TOK_PERCENT:
+        if (b == 0) return error_at(n, error, op == TOK_SLASH ? "division by zero" : "remainder by zero");
+        if (a == INT64_MIN && b == -1) return error_at(n, error, "integer overflow in division or remainder");
+        *result = op == TOK_SLASH ? a / b : a % b; return 1;
     case TOK_EQUAL: *result = a == b; return 1;
     case TOK_NOT_EQUAL: *result = a != b; return 1;
     case TOK_LESS: *result = a < b; return 1;

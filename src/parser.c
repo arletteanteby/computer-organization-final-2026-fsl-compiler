@@ -78,6 +78,7 @@ static int precedence(TokenKind kind)
     case TOK_EQUAL: case TOK_NOT_EQUAL: return 3;
     case TOK_LESS: case TOK_LESS_EQUAL: case TOK_GREATER: case TOK_GREATER_EQUAL: return 4;
     case TOK_PLUS: case TOK_MINUS: return 5;
+    case TOK_STAR: case TOK_SLASH: case TOK_PERCENT: return 6;
     default: return 0;
     }
 }
@@ -159,7 +160,8 @@ static AstNode *statement(Parser *p)
             if (one) one->constant_value = 1;
             add(n, one);
         } else {
-            if (is(p, TOK_ASSIGN) || is(p, TOK_PLUS_ASSIGN) || is(p, TOK_MINUS_ASSIGN)) {
+            if (is(p, TOK_ASSIGN) || is(p, TOK_PLUS_ASSIGN) || is(p, TOK_MINUS_ASSIGN) ||
+                is(p, TOK_STAR_ASSIGN) || is(p, TOK_SLASH_ASSIGN) || is(p, TOK_PERCENT_ASSIGN)) {
                 Token op = take(p);
                 if (n) n->update_operator = op;
             } else fail(p, "expected assignment operator");

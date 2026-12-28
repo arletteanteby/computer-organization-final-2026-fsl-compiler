@@ -200,6 +200,42 @@ fi
 grep -F 'compound assignment requires integer operands' "$tmp/error" >/dev/null
 for ext in fsm inputs map dot; do cmp "$tmp/inc/saved.$ext" "$tmp/inc/steps.$ext"; done
 
+# Additional arithmetic, constants, update shorthands, and regex work together.
+mkdir "$tmp/arithmetic" "$tmp/arithmetic-explicit"
+cat > "$tmp/arithmetic/input.fsl" <<'EOF'
+machine arithmetic
+const FACTOR = 1 + 1
+match seen /a*/
+reg x : 0..5 = 4
+on a { x *= FACTOR; x /= 2; x %= 3; x++ }
+on b { x = (x + 1) * 2 % 6 }
+run "ab"
+assert final x == 0 && !seen
+EOF
+cat > "$tmp/arithmetic-explicit/input.fsl" <<'EOF'
+machine arithmetic
+match seen /a*/
+reg x : 0..5 = 4
+on a { x = x * 2; x = x / 2; x = x % 3; x = x + 1 }
+on b { x = (x + 1) * 2 % 6 }
+run "ab"
+assert final x == 0 && !seen
+EOF
+"$FSLC_BIN" "$tmp/arithmetic/input.fsl"
+"$FSLC_BIN" "$tmp/arithmetic-explicit/input.fsl"
+for ext in fsm inputs map dot; do cmp "$tmp/arithmetic/arithmetic.$ext" "$tmp/arithmetic-explicit/arithmetic.$ext"; done
+"$FSM_BIN" "$tmp/arithmetic/arithmetic.fsm" "$tmp/arithmetic/arithmetic.inputs" > "$tmp/arithmetic.simulator"
+arithmetic_state=$(sed -n 's/.*finished successfully at state \([0-9][0-9]*\).*/\1/p' "$tmp/arithmetic.simulator")
+test -n "$arithmetic_state"
+grep -Fx "$arithmetic_state seen=false x=0" "$tmp/arithmetic/arithmetic.map" >/dev/null
+for ext in fsm inputs map dot; do cp "$tmp/arithmetic/arithmetic.$ext" "$tmp/arithmetic/saved.$ext"; done
+sed 's/x \/= 2/x \/= 0/' "$tmp/arithmetic/input.fsl" > "$tmp/arithmetic/invalid.fsl"
+if "$FSLC_BIN" "$tmp/arithmetic/invalid.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected division by zero failure' >&2; exit 1
+fi
+grep -F 'division by zero' "$tmp/error" >/dev/null
+for ext in fsm inputs map dot; do cmp "$tmp/arithmetic/saved.$ext" "$tmp/arithmetic/arithmetic.$ext"; done
+
 # A failed assertion must preserve all existing outputs.
 for ext in fsm inputs map dot; do cp "$tmp/turnstile.$ext" "$tmp/saved.$ext"; done
 sed 's/assert final credit == 0/assert final credit == 1/' "$tmp/input.fsl" > "$tmp/invalid.fsl"

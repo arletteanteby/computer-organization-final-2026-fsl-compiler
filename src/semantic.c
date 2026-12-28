@@ -103,7 +103,8 @@ static int check_expr(Check *c, AstNode *n)
     } else {
         if (left->value_type != VALUE_INTEGER || right->value_type != VALUE_INTEGER)
             return fail(c, n, "arithmetic and ordering require integer operands");
-        n->value_type = (op == TOK_PLUS || op == TOK_MINUS) ? VALUE_INTEGER : VALUE_BOOLEAN;
+        n->value_type = (op == TOK_PLUS || op == TOK_MINUS || op == TOK_STAR ||
+                         op == TOK_SLASH || op == TOK_PERCENT) ? VALUE_INTEGER : VALUE_BOOLEAN;
     }
     return 1;
 }
@@ -132,8 +133,14 @@ static int normalize_update(Check *c, AstNode *assignment)
     read->kind = AST_NAME; read->as.text = target->as.text;
     read->register_id = target->register_id; read->value_type = VALUE_INTEGER;
     binary->kind = AST_BINARY; binary->as.op = assignment->update_operator;
-    binary->as.op.kind = (binary->as.op.kind == TOK_PLUS_ASSIGN || binary->as.op.kind == TOK_INCREMENT)
-                         ? TOK_PLUS : TOK_MINUS;
+    switch (binary->as.op.kind) {
+    case TOK_PLUS_ASSIGN: case TOK_INCREMENT: binary->as.op.kind = TOK_PLUS; break;
+    case TOK_MINUS_ASSIGN: case TOK_DECREMENT: binary->as.op.kind = TOK_MINUS; break;
+    case TOK_STAR_ASSIGN: binary->as.op.kind = TOK_STAR; break;
+    case TOK_SLASH_ASSIGN: binary->as.op.kind = TOK_SLASH; break;
+    case TOK_PERCENT_ASSIGN: binary->as.op.kind = TOK_PERCENT; break;
+    default: free(binary); free(read); return fail(c, assignment, "unknown update operator");
+    }
     binary->value_type = VALUE_INTEGER;
     binary->first_child = read; binary->last_child = expr; read->next_sibling = expr;
     target->next_sibling = binary; assignment->last_child = binary;

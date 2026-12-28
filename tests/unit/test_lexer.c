@@ -128,6 +128,20 @@ static void compound_tokens(void)
     expect_tokens(source, expected, sizeof(expected) / sizeof(expected[0]));
 }
 
+static void arithmetic_tokens(void)
+{
+    const char *source = "match x /a/ x*=2 x/=3 x%=4 x*2/3%4";
+    const Expected e[] = {
+        {TOK_MATCH,"match"},{TOK_IDENTIFIER,"x"},{TOK_PATTERN,"/a/"},
+        {TOK_IDENTIFIER,"x"},{TOK_STAR_ASSIGN,"*="},{TOK_NUMBER,"2"},
+        {TOK_IDENTIFIER,"x"},{TOK_SLASH_ASSIGN,"/="},{TOK_NUMBER,"3"},
+        {TOK_IDENTIFIER,"x"},{TOK_PERCENT_ASSIGN,"%="},{TOK_NUMBER,"4"},
+        {TOK_IDENTIFIER,"x"},{TOK_STAR,"*"},{TOK_NUMBER,"2"},{TOK_SLASH,"/"},
+        {TOK_NUMBER,"3"},{TOK_PERCENT,"%"},{TOK_NUMBER,"4"},{TOK_EOF,""}
+    };
+    expect_tokens(source, e, sizeof(e) / sizeof(e[0]));
+}
+
 static void errors(void)
 {
     expect_error("reg x\n@", "unexpected character", 2, 1);
@@ -138,12 +152,12 @@ static void errors(void)
     expect_error("&", "expected '&&'", 1, 1);
     expect_error("|", "expected '||'", 1, 1);
     expect_error(".", "expected '.' after '.'", 1, 1);
-    expect_error("/abc/", "unexpected character", 1, 1);
+
 }
 
 int main(void)
 {
-    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); errors();
+    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); arithmetic_tokens(); errors();
     if (failures) { fprintf(stderr, "%d lexer test group(s) failed\n", failures); return 1; }
     puts("PASS: lexer unit tests");
     return 0;

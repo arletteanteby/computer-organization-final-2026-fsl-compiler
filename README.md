@@ -6,20 +6,20 @@ Computer Organization (COMP 2113) final project — Arlette Anteby.
 
 ## Project status
 
-The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Named constants, `+=` / `-=`, and standalone `++` / `--` are implemented; additional arithmetic follows.
+The compiler handles required FSL programs, including match registers. It generates the four output files, executes runs and checks final assertions. Named constants, update shorthands, and additional arithmetic are implemented.
 
 ## Planned extensions
 
 | Initial feature | Purpose |
 |---|---|
 | Named constants (implemented) | Declare integer or Boolean values such as `const STEP = 2` before use. Constants take no state slots. |
-| Compound assignment | Use `+=` and `-=` (implemented); `*=`, `/=` and `%=` follow with additional arithmetic. |
+| Compound assignment (implemented) | Use `+=`, `-=`, `*=`, `/=` and `%=`. |
 | Increment/decrement (implemented) | Use `count++` or `count--` as a standalone statement. |
-| Additional arithmetic | Support multiplication, integer division and remainder with `*`, `/` and `%`. |
+| Additional arithmetic (implemented) | Support multiplication, integer division and remainder with `*`, `/` and `%`. |
 
 These are four planned features. For the three-extension requirement, count the two update shorthands together unless the professor confirms they qualify separately.
 
-Normalization translates shorthand into ordinary assignments and folds safe constant expressions. We document constant folding as a compiler optimization and count the language features above toward the extension requirement.
+Normalization translates update shorthand into ordinary assignments. Named constant initializers are evaluated during compilation; general constant folding remains planned separately from the language features above.
 
 Execution tracing, Graphviz execution path highlighting, source-level tracing, reachability assertions, `else if` and `switch` are future possibilities. Dead code elimination is excluded.
 

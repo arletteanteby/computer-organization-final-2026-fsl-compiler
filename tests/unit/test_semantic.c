@@ -159,6 +159,51 @@ static void increment_decrement(void)
     }
 }
 
+static void arithmetic(void)
+{
+    const char *source = "machine m\nconst NEG = 0 - 5\nconst REM = NEG % 3\n"
+        "const HALF = (3 + 1) / 2\nreg x : 0..9 = HALF\n"
+        "on a { x = 1 + 2 * 3 }\non b { x = (1 + 2) * 3 }\n"
+        "on c { x = REM }\non d { x = NEG / 3 }\n"
+        "on e { x = 8 / 2 / 2 }\non f { if false && (1 / 0 == 0) { x = 1 } }\n"
+        "on g { x *= 3; x /= 2; x %= 4 }\non h { x = (3 + 1) / 2 }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError sem; EvalError eval;
+    int64_t input[] = {4}, output[1];
+    CHECK(tree && semantic_analyze(tree, source, &p, &sem));
+    CHECK(p.registers[0].initial == 2);
+    CHECK(evaluate_handler(&p, input, 'a', output, &eval) && output[0] == 7);
+    CHECK(evaluate_handler(&p, input, 'b', output, &eval) && output[0] == 9);
+    CHECK(evaluate_handler(&p, input, 'c', output, &eval) && output[0] == 8);
+    CHECK(evaluate_handler(&p, input, 'd', output, &eval) && output[0] == 9);
+    CHECK(evaluate_handler(&p, input, 'e', output, &eval) && output[0] == 2);
+    CHECK(evaluate_handler(&p, input, 'f', output, &eval) && output[0] == 4);
+    CHECK(evaluate_handler(&p, input, 'g', output, &eval) && output[0] == 1);
+    CHECK(evaluate_handler(&p, input, 'h', output, &eval) && output[0] == 2);
+    semantic_free(&p); ast_free(tree);
+    invalid("machine m\nconst X = 1 / 0\n", "division by zero", 2);
+    invalid("machine m\nconst X = 1 % 0\n", "remainder by zero", 2);
+    invalid("machine m\nconst X = 9223372036854775807 * 2\n", "integer overflow in multiplication", 2);
+    invalid("machine m\nconst X = (0 - 9223372036854775807) * 2\n", "integer overflow in multiplication", 2);
+    invalid("machine m\nconst X = 2 * (0 - 9223372036854775807)\n", "integer overflow in multiplication", 2);
+    invalid("machine m\nconst X = (0 - 3037000500) * (0 - 3037000500)\n", "integer overflow in multiplication", 2);
+    invalid("machine m\nconst X = (0 - 9223372036854775807 - 1) * (0 - 1)\n", "integer overflow in multiplication", 2);
+    invalid("machine m\nconst X = (0 - 9223372036854775807 - 1) / (0 - 1)\n", "integer overflow in division or remainder", 2);
+    invalid("machine m\nconst X = (0 - 9223372036854775807 - 1) % (0 - 1)\n", "integer overflow in division or remainder", 2);
+    invalid("machine m\nconst X = true * 2\n", "arithmetic and ordering require integer operands", 2);
+    invalid("machine m\nreg x : bool = true\non a { x *= 2 }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nconst X = 2\non a { X /= 2 }\n", "cannot assign to a constant", 3);
+    invalid("machine m\nmatch x /a/\non a { x %= 2 }\n", "cannot assign to a match register", 3);
+    {
+        const char *source2 = "machine m\nreg x : 0..2 = 0\non a { x /= 0 }\non b { x %= 0 }\n";
+        AstNode *t = parse(source2); SemanticProgram program; SemanticError error; EvalError e;
+        int64_t in[] = {1}, out[1];
+        CHECK(t && semantic_analyze(t, source2, &program, &error));
+        CHECK(!evaluate_handler(&program, in, 'a', out, &e) && strcmp(e.message, "division by zero") == 0 && e.line == 3 && e.column == 10);
+        CHECK(!evaluate_handler(&program, in, 'b', out, &e) && strcmp(e.message, "remainder by zero") == 0 && e.line == 4 && e.column == 10);
+        semantic_free(&program); ast_free(t);
+    }
+}
+
 static void match_handler(void)
 {
     const char *source = "machine m\nmatch seen /a/\non a { if seen { } }\n";
@@ -172,7 +217,7 @@ static void match_handler(void)
 
 int main(void)
 {
-    transition(); boundary_and_short_circuit(); errors(); constants(); compound_assignment(); increment_decrement(); match_handler();
+    transition(); boundary_and_short_circuit(); errors(); constants(); compound_assignment(); increment_decrement(); arithmetic(); match_handler();
     if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
     puts("PASS: semantic and evaluator unit tests"); return 0;
 }
