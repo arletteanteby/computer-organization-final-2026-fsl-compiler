@@ -63,8 +63,58 @@ static int values(FILE *file, const SemanticProgram *program, const int64_t *v, 
     return 1;
 }
 
+/* Formatting is independent of state generation. Groups live on the stack;
+ * their count cannot exceed the fixed maximum number of FSM transitions. */
+typedef struct {
+    size_t from, to;
+    unsigned char letters[26];
+} TransitionGroup;
+
+static int write_pretty(FILE *file, const SemanticProgram *program,
+                        const Fsm *fsm, Token machine)
+{
+    TransitionGroup groups[FSM_MAX_TRANSITIONS] = {{0}};
+    size_t group_count = 0, i, j, letter;
+    if (fputs("digraph fsm {\n"
+              "  graph [rankdir=LR, nodesep=0.6, ranksep=1.0, splines=true, bgcolor=\"white\", pad=0.3, labelloc=t, fontname=\"Helvetica\", fontsize=16, label=\"Machine: ", file) == EOF ||
+        fwrite(program->source + machine.offset, 1, machine.length, file) != machine.length ||
+        fputs("\"];\n"
+              "  node [shape=box, style=\"rounded,filled\", fontname=\"Helvetica\", fontsize=12, fillcolor=\"#EFF6FF\", color=\"#475569\", fontcolor=\"#0F172A\", margin=\"0.18,0.12\"];\n"
+              "  edge [fontname=\"Helvetica\", fontsize=11, color=\"#64748B\", fontcolor=\"#334155\", arrowsize=0.8];\n", file) == EOF)
+        return 0;
+#ifdef FSL_OUTPUT_TESTING
+    /* Exercise cleanup of a partially written optional staging file. */
+    if (getenv("FSL_TEST_FAIL_PRETTY_WRITE")) return 0;
+#endif
+    for (i = 0; i < fsm->states.count; i++) {
+        if (fprintf(file, "  %zu [label=\"State %zu", i, i) < 0 ||
+            !values(file, program, fsm->states.states[i].values, "\\n") ||
+            fputs(i == 0 ? "\", fillcolor=\"#DCFCE7\", color=\"#166534\"];\n" : "\"];\n", file) == EOF)
+            return 0;
+    }
+    for (i = 0; i < fsm->transition_count; i++) {
+        FsmTransition t = fsm->transitions[i];
+        for (j = 0; j < group_count; j++)
+            if (groups[j].from == t.from && groups[j].to == t.to) break;
+        if (j == group_count) {
+            groups[j].from = t.from; groups[j].to = t.to; group_count++;
+        }
+        groups[j].letters[(size_t)(t.input - 'a')] = 1;
+    }
+    for (i = 0; i < group_count; i++) {
+        int first = 1;
+        if (fprintf(file, "  %zu -> %zu [label=\"", groups[i].from, groups[i].to) < 0) return 0;
+        for (letter = 0; letter < 26; letter++) if (groups[i].letters[letter]) {
+            if ((!first && fputs(", ", file) == EOF) || fputc((int)('a' + letter), file) == EOF) return 0;
+            first = 0;
+        }
+        if (fputs("\"];\n", file) == EOF) return 0;
+    }
+    return fputs("}\n", file) != EOF && !ferror(file);
+}
+
 static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
-                      const Fsm *fsm, const RunResult *run)
+                      const Fsm *fsm, const RunResult *run, Token machine)
 {
     size_t i;
     if (kind == 0) {
@@ -79,6 +129,8 @@ static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
             if (fprintf(file, "%zu", i) < 0 || !values(file, program, fsm->states.states[i].values, " ") ||
                 fputc('\n', file) == EOF) return 0;
         }
+    } else if (kind == 4) {
+        return write_pretty(file, program, fsm, machine);
     } else {
         if (fputs("digraph fsm {\n", file) == EOF) return 0;
         for (i = 0; i < fsm->states.count; i++) {
@@ -95,10 +147,10 @@ static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
     return !ferror(file);
 }
 
-static void cleanup(OutputFile files[4])
+static void cleanup(OutputFile *files, size_t count)
 {
     size_t i;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         if (files[i].staged_exists) remove(files[i].staged);
         free(files[i].destination); free(files[i].staged); free(files[i].backup);
     }
@@ -106,14 +158,14 @@ static void cleanup(OutputFile files[4])
 
 int output_publish(const char *source_path, size_t source_length, const AstNode *tree,
                    const SemanticProgram *program, const Fsm *fsm,
-                   const RunResult *run, OutputError *error)
+                   const RunResult *run, int pretty, OutputError *error)
 {
-    static const char *const suffixes[] = {".fsm", ".inputs", ".map", ".dot"};
-    OutputFile files[4] = {{0}};
-    size_t i;
+    static const char *const suffixes[] = {".fsm", ".inputs", ".map", ".dot", ".pretty.dot"};
+    OutputFile files[5] = {{0}};
+    size_t i, count = pretty ? 5 : 4;
     int rollback_failed = 0;
     error->message[0] = '\0';
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         FILE *file;
         int ok;
         files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[i]);
@@ -124,12 +176,12 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
         file = temporary(files[i].destination, "fslc-stage", &files[i].staged);
         if (!file) { snprintf(error->message, sizeof(error->message), "cannot create output staging file"); goto rollback; }
         files[i].staged_exists = 1;
-        ok = write_file(file, i, program, fsm, run);
+        ok = write_file(file, i, program, fsm, run, tree->first_child->as.text);
         if (fclose(file) != 0) ok = 0;
         if (!ok) { snprintf(error->message, sizeof(error->message), "cannot write output staging file"); goto rollback; }
     }
     /* Reserve missing destinations and move existing files to unique backups. */
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         FILE *probe = fopen(files[i].destination, "rb");
         if (probe) {
             FILE *backup;
@@ -162,23 +214,23 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
             if (fclose(reserved) != 0) { snprintf(error->message, sizeof(error->message), "cannot close reserved output"); goto rollback; }
         }
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         if (rename(files[i].staged, files[i].destination) != 0) {
             snprintf(error->message, sizeof(error->message), "cannot install output file"); goto rollback;
         }
         files[i].staged_exists = 0; files[i].installed = 1; files[i].reserved = 0;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         if (files[i].backup_exists && remove(files[i].backup) != 0) {
             size_t used = strlen(error->message);
             snprintf(error->message + used, sizeof(error->message) - used,
                      "%sbackup retained at %s", used ? "; " : "", files[i].backup);
         }
     }
-    cleanup(files); return 1;
+    cleanup(files, count); return 1;
 
 rollback:
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < count; i++) {
         if ((files[i].installed || files[i].reserved) && remove(files[i].destination) != 0) rollback_failed = 1;
         if (files[i].backup_exists && rename(files[i].backup, files[i].destination) != 0) {
             size_t used = strlen(error->message);
@@ -189,5 +241,5 @@ rollback:
     }
     if (rollback_failed && strlen(error->message) < sizeof(error->message) - 25)
         strcat(error->message, "; recovery incomplete");
-    cleanup(files); return 0;
+    cleanup(files, count); return 0;
 }

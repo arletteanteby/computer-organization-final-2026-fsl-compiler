@@ -51,7 +51,12 @@ cat "$example_dir/shofar.map"
 The simulator reports its final state number. Find that number in the `.map`
 file to see the final register values. To render the graph, if Graphviz is
 installed, run `dot -Tsvg "$example_dir/shofar.dot" -o "$example_dir/shofar.svg"`.
-The compiler also accepts `./fslc --minimize "$example_dir/shofar.fsl"`.
+For a grouped, styled diagram, run `./fslc --pretty "$example_dir/shofar.fsl"`
+and render it with `dot -Tsvg "$example_dir/shofar.pretty.dot" -o "$example_dir/shofar-pretty.svg"`.
+Combine options in either order:
+`./fslc --minimize --pretty "$example_dir/shofar.fsl"` or
+`./fslc --pretty --minimize "$example_dir/shofar.fsl"`. Use `--` before a
+source filename beginning with `-`.
 
 ## Generated output files
 
@@ -63,7 +68,12 @@ base. For example, `machine shofar` produces:
 | `shofar.fsm` | One transition per line, `from:letter>to`; read by the simulator. |
 | `shofar.inputs` | The expanded run, one lowercase input letter per line; read by the simulator. |
 | `shofar.map` | Each generated state number followed by visible register values; interpret the simulator's final state here. |
-| `shofar.dot` | A Graphviz directed graph with state/value labels and input-labeled edges. |
+| `shofar.dot` | A Graphviz directed graph with state/value labels and one edge per FSM transition. |
+| `shofar.pretty.dot` | Optional `--pretty` visualization: transitions with the same source and destination share an alphabetically sorted label. |
+
+`--pretty` adds a fifth file; the four required files are byte-for-byte the
+same as without `--pretty` under the same other options. It changes only the
+visualization, not the FSM, its state numbers, or the simulator input.
 
 Match registers appear as Boolean values in the map. Distinct states can
 display identical visible register values when their hidden matcher progress
@@ -102,7 +112,8 @@ generation. Equivalent matcher progress states can merge while preserving
 match behavior; this can reduce the combined machine, though it need not.
 Minimization is off by default and may change generated state numbers when
 selected. It does not minimize the final combined FSM or raise the simulator's
-100-transition limit.
+100-transition limit. `--pretty` can be used independently or with `--minimize`;
+it groups visual edges without minimizing the machine.
 
 ## Original example machines
 
@@ -124,6 +135,21 @@ emitted transitions for the three-letter alphabet reduced from 27 to 18
 explores reachable configurations, not every combination allowed by register
 bounds. Its sequential assignments calculate the Kohen's 149 units, Levi's
 441, second tithe's 441 and remaining 3,969 each year.
+
+With Graphviz 16.1.2, `--pretty` grouped displayed edges as follows. These
+counts describe the diagram, not a reduction in underlying FSM transitions.
+
+| Example | States | Original edges | Grouped edges | Reduction | Original SVG (pt) | Pretty SVG (pt) |
+|---|---:|---:|---:|---:|---:|---:|
+| Desert | 6 | 78 | 21 | 73.1% | 1025 × 508 | 905 × 693 |
+| Shofar | 9 | 27 | 19 | 29.6% | 753 × 660 | 1090 × 738 |
+| Shofar with `--minimize` | 6 | 18 | 13 | 27.8% | 418 × 618 | 1081 × 431 |
+| Ma'asrot | 25 | 100 | 49 | 51.0% | 216 × 6218 | 4066 × 242 |
+
+Dimensions depend on Graphviz, fonts and layout. Grouping makes repeated loops
+and labels easier to distinguish, though dense graphs can still contain crossing
+edges. The left-to-right layout makes Ma'asrot's long chain wide; zoom or scroll
+to inspect it. Grouping and DFA minimization are separate operations.
 
 ## Testing
 
@@ -163,7 +189,8 @@ patterns. Expanded runs are held in memory. Register bounds are nonnegative
 integer literals, and arithmetic intermediates are checked signed 64-bit values;
 unary minus and regex escaping are not supported. General constant folding and
 execution tracing are not implemented. Output replacement uses four separate
-file operations, so rollback is best effort if a later operation fails.
+file operations, or five with `--pretty`, so rollback is best effort if a later
+operation fails.
 
 ## Future development
 

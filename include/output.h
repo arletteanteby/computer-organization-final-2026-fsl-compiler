@@ -5,11 +5,12 @@
 
 typedef struct { char message[1024]; } OutputError;
 
-/* After all compilation checks succeed, stage and publish the four outputs.
- * The caller retains ownership of all inputs. On failed publication, attempts
- * to restore prior outputs; recovery files are retained if restoration fails. */
+/* After all compilation checks succeed, stage and publish the four required
+ * outputs and, if requested, a fifth pretty DOT file. The caller retains all
+ * inputs. Failed publication attempts restoration; recovery files are retained
+ * if restoration fails. */
 int output_publish(const char *source_path, size_t source_length, const AstNode *tree,
                    const SemanticProgram *program, const Fsm *fsm,
-                   const RunResult *run, OutputError *error);
+                   const RunResult *run, int pretty, OutputError *error);
 
 #endif

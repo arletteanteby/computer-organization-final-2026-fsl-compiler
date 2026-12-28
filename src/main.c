@@ -33,17 +33,25 @@ int main(int argc, char **argv)
     TokenList tokens; LexError lex; ParseError parse; SemanticError semantic;
     FsmError fsm_error; RunError run_error; OutputError output_error;
     AstNode *tree; SemanticProgram program; Fsm fsm; RunResult run;
-    int status = 1, minimize = 0;
-    const char *path;
-    if (argc == 2 && strcmp(argv[1], "--minimize") != 0) path = argv[1];
-    else if (argc == 3 && strcmp(argv[1], "--minimize") == 0 && argv[2][0] != '-') {
-        minimize = 1; path = argv[2];
-    } else {
-        if (argc > 1 && strcmp(argv[1], "--minimize") == 0)
-            fprintf(stderr, "usage: %s [--minimize] source.fsl\n", argv[0]);
-        else fprintf(stderr, "usage: %s source.fsl\n", argv[0]);
-        return 1;
+    int status = 1, minimize = 0, pretty = 0, options_done = 0, i;
+    const char *path = NULL;
+    for (i = 1; i < argc; i++) {
+        if (!options_done && strcmp(argv[i], "--") == 0) {
+            options_done = 1;
+        } else if (!options_done && strcmp(argv[i], "--minimize") == 0) {
+            if (minimize) { fprintf(stderr, "duplicate option: --minimize\n"); goto usage; }
+            minimize = 1;
+        } else if (!options_done && strcmp(argv[i], "--pretty") == 0) {
+            if (pretty) { fprintf(stderr, "duplicate option: --pretty\n"); goto usage; }
+            pretty = 1;
+        } else if (!options_done && argv[i][0] == '-') {
+            fprintf(stderr, "unknown option: %s\n", argv[i]); goto usage;
+        } else {
+            if (path) { fprintf(stderr, "expected exactly one source file\n"); goto usage; }
+            path = argv[i];
+        }
     }
+    if (!path) goto usage;
     file = fopen(path, "rb");
     if (!file) { perror(path); return 1; }
     source = load_source(file, &length);
@@ -80,7 +88,7 @@ int main(int argc, char **argv)
     if (!run_evaluate(tree, &program, &fsm, &run, &run_error)) {
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message); goto fsm_done;
     }
-    if (!output_publish(path, length, tree, &program, &fsm, &run, &output_error))
+    if (!output_publish(path, length, tree, &program, &fsm, &run, pretty, &output_error))
         fprintf(stderr, "%s: %s\n", path, output_error.message);
     else {
         if (output_error.message[0]) fprintf(stderr, "%s: warning: %s\n", path, output_error.message);
@@ -99,4 +107,7 @@ tokens_done:
 source_done:
     free(source);
     return status;
+usage:
+    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--] source.fsl\n", argv[0]);
+    return 1;
 }

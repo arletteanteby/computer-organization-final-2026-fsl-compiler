@@ -22,6 +22,7 @@ design changes require discussion before implementation.
 | Completed | 10. Standalone `++` and `--` using the same normalization path, with wraparound tests. |
 | Completed | 11. `*`, `/`, `%` and their compound forms, checked evaluation and combined-extension regression tests. General constant folding was discussed separately and remains **Planned**, not implemented. |
 | Completed | Optional individual-regex DFA minimization using Moore refinement, with equivalence and simulator tests. |
+| Completed | Optional static `--pretty` Graphviz output groups labels by source and destination without changing the FSM. Actual-run highlighting remains optional future work. |
 | Completed in part | 12. Three original examples and local simulator checks are present. Ada, final review, publication and presentation remain below. |
 
 ## Remaining submission requirements

@@ -65,6 +65,11 @@ not an exhaustive proof of all FSL programs.
   `/a|b/`, wildcard transition-limit examples, multiple matchers and handlers,
   no-matcher programs, CLI errors and assertions. It compares visible final
   values across modes because state IDs may differ.
+- `pretty.sh` expands grouped labels and compares every source/input/destination
+  triple with the original `.fsm`, checks state labels, flag combinations,
+  determinism and byte-for-byte equality of the four required outputs. It tests
+  empty alphabets, the 100-transition example, source conflicts, and injected
+  fifth-file staging, installation and restoration failures.
 - `examples.sh` compiles temporary copies of the three examples, checks output
   counts and DOT/map/transition consistency, exercises alternative inputs,
   compares default and minimized behavior, and runs the simulator. It checks
@@ -77,8 +82,8 @@ state/transition properties and the original examples' assertions. Scripts
 read the simulator's reported final state ID and look up the corresponding
 `.map` entry. Exact 100-transition acceptance and rejection above 100 are
 covered. Failure tests check that existing output files are preserved where
-rollback succeeds; four separate output replacements cannot be atomic, and a
-failed restoration can retain a named backup.
+rollback succeeds; four replacements (five with `--pretty`) cannot be atomic,
+and a failed restoration can retain a named backup.
 
 ## Verification status
 
@@ -89,9 +94,19 @@ failed restoration can retain a named backup.
   shofar minimized to 6/18.
 - **Outstanding:** build and run the tests and simulator on Ada Linux. Portable
   C11 and sanitizer success on macOS do not establish Ada compatibility.
-- **Outstanding:** Graphviz `dot` was not available during this cleanup;
-  rendering and visual inspection have not been verified. The conditional test
-  will render diagrams when it is available.
+- **Executed locally:** Graphviz 16.1.2 rendered the default and pretty desert,
+  shofar, minimized shofar and ma'asrot diagrams to SVG for visual inspection.
+  The example and pretty integration tests also render when `dot` is available.
+- **Executed locally:** `make sanitize` and
+  `FSLC_BIN="$(pwd)/build/sanitize/fslc" sh tests/integration/pretty.sh`
+  exercised pretty output with ASan/UBSan; fault injection used the separately
+  built test binary. Explicit LeakSanitizer `detect_leaks=1` is unsupported on
+  this macOS environment.
+- **User-reported leak checks:** on macOS 26.1, Arlette ran `leaks -atExit`
+  with `--pretty` for desert and ma'asrot, and with `--pretty --minimize` for
+  shofar. Each report showed 0 leaks. The reports also state the processes were
+  not debuggable and memory inspection was restricted, so these results cover
+  the reported runs and are not a guarantee for every input or failure path.
 - **Before submission:** rerun the relevant checks on the final commit and
   record any environment-specific failures. The [roadmap](ROADMAP.md#future-testing-improvements)
   retains optional broader testing proposals.

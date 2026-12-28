@@ -208,19 +208,50 @@ this phase follows only the specified run, including repeated visits.
 ## Output generation
 
 `output.c` formats `.fsm` transitions, `.inputs` letters, `.map` visible values,
-and a `.dot` directed graph. Names use `machine NAME` in the source directory.
+and a `.dot` directed graph. When `--pretty` is selected it additionally writes
+`.pretty.dot`; the original four formats and their contents remain unchanged.
+Names use `machine NAME` in the source directory.
 For example, `example.fsl` declaring `machine desert` produces `desert.fsm`,
 `desert.inputs`, `desert.map` and `desert.dot` beside the source. The general
 assignment example uses matching source and machine names; the FSL language
 description explicitly assigns the output base to the declared machine name.
 All semantic checks, BFS, run execution and assertions complete before output
 publication. The publisher writes each file to an exclusively created staging
-file, closes it, reserves or backs up destinations, and installs the four files.
+file, closes it, reserves or backs up destinations, and installs the four or
+five files together using the same rollback bookkeeping.
 If an installation fails, it attempts rollback and reports retained recovery
 copies when restoration fails. Four separate replacements cannot be atomic as
-a group. To avoid a possible source alias in portable C11, an existing output
-whose contents exactly equal the source is conservatively rejected, even if it
+a group; the same limitation applies to five files. To avoid a possible source
+alias in portable C11, an existing output whose contents exactly equal the source is conservatively rejected, even if it
 is a distinct file.
+
+## Optional pretty Graphviz output
+
+`--pretty` passes a flag from `main.c` to `output.c` after the machine and run
+are validated. The pretty writer reads the existing FSM and register values; it
+does not change state generation, state IDs, transitions, or run behavior.
+`--pretty` and `--minimize` can be combined in either order. The optional DOT
+file uses left-to-right layout, rounded labeled nodes, a machine title and a
+green initial state. Boolean match values are displayed normally; they do not
+mark combined FSM states as accepting. No execution path is highlighted.
+
+The writer keeps a fixed-size stack array of at most 100 groups, each containing
+a source ID, destination ID, and 26 letter flags. It scans the transitions and
+linearly finds or adds the corresponding group. Groups appear in first-seen
+transition order, and letters within each label are emitted alphabetically.
+Self-loops use the same grouping rule. No temporary grouping allocation needs
+to be freed. With `T` transitions and `G≤T` groups, grouping takes O(T²) time;
+emitting letters takes O(26G), plus node/register formatting. The fixed array
+uses O(26K) stack space and initialization time, where `K=100` is
+`FSM_MAX_TRANSITIONS`.
+
+The optional destination is staged, reserved/backed up, installed and rolled
+back with the required four files. A pretty-output error propagates through
+`OutputError`; partial staging files are removed, and unsuccessful recovery can
+retain a named backup as with the existing publisher. Grouping reduces drawn
+edges only: it does not reduce actual `.fsm` transitions. Measured displayed
+edge counts and the wide-chain layout tradeoff are in the
+[README](../README.md#original-example-machines).
 
 ## Memory management and errors
 
@@ -268,7 +299,7 @@ successful output.
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
 | Run expansion and simulation | O(P + B + Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; transition lookup is linear in `T`. |
-| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four replacements and possible rollback are separate operations. |
+| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four or five replacements and possible rollback are separate operations; optional pretty grouping adds O(26K + T² + 26G) work and O(26K) fixed stack space (see above). |
 
 ## Design decisions and tradeoffs
 
