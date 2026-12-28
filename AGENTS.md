@@ -25,14 +25,15 @@
 - Do not modify the supplied simulator. Preserve its exact output contract, deterministic BFS numbering and 100-transition limit.
 - Preserve source locations and report clear diagnostics. Validate before publishing any of the four output files.
 - Keep modules independent, functions understandable, and code readable enough that Arlette can explain every part in the presentation.
+- Respect the assignment's academic-integrity requirements: Arlette is responsible for understanding and being able to explain all submitted code, including AI-assisted work.
 - Do not add dead code elimination, a full bytecode VM, or unapproved optional optimizations or features.
 - Keep flags or syntax for extensions backward compatible with the required language. Run the baseline tests after each extension.
 
 ## Extension scope
 
-- Implement required FSL first. Then work through named constants, compound assignment, increment/decrement and additional arithmetic in the order documented in `docs/ARCHITECTURE.md`.
+- The required language and the named-constant, update-shorthand, arithmetic and optional regex-DFA-minimization extensions are implemented. Consult `docs/ROADMAP.md` before implementing optional features; distinguish proposed ideas from approved work.
 - Resolve constants during compilation. Normalize register update shorthands into ordinary assignments after type checking. Preserve the original source location and apply the same wrapping rules as an explicit assignment.
-- Add `*`, `/`, `%` and their compound forms at milestone 11. Use checked arithmetic, preserve short-circuit evaluation and wrap only at assignment. Do not assume the two shorthand features count separately for grading.
+- Preserve checked arithmetic, short-circuit evaluation and wrapping only at assignment. Do not assume the two shorthand features count separately for grading.
 - Defer execution tracing, Graphviz execution path highlighting, source-level tracing, reachability assertions, `else if` and `switch` until explicitly requested. Preserve source locations, BFS parent links and the distinction between exploration and the actual run.
 
 ## Reference simulator
@@ -49,7 +50,7 @@ The [professor's simulator](https://github.com/ashamash/fsm) is a separate Git r
 
 - Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository.
 - Follow the ownership rules in `docs/ARCHITECTURE.md`. Document who frees each allocation and what happens if allocation fails. Avoid pointers into arrays that can move during growth.
-- Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Defer arenas, hashing and DFA minimization.
+- Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Optional regex DFA minimization is implemented; defer arenas, hashing and final FSM minimization unless approved.
 - For each milestone, explain the design, implement one component, run focused tests, fix failures, walk through the result with Arlette, then rerun the relevant regression suite before proposing a commit.
 - Use C unit tests and shell integration tests. Check exact output, simulator compatibility, error cases and preservation of existing outputs. If Ada or the simulator is unavailable, identify the checks still outstanding.
 
@@ -60,6 +61,6 @@ The [professor's simulator](https://github.com/ashamash/fsm) is a separate Git r
 
 - Prefer small changes with focused tests and explicit edge cases; test each module independently when possible.
 - Report actual verification commands and results; never claim a test passed if it was not run.
-- Keep planning docs current when the student approves a design change.
+- Keep planning docs current when the student approves a design change. When a feature is completed, update the relevant README, architecture, testing and roadmap documentation.
 - Do not commit, push, publish the repository, or change its visibility without explicit user instruction. Never commit credentials, personal tokens, local temporary build outputs or unrelated files.
 - Explain what changed, why, and what remains uncertain after each milestone.

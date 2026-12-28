@@ -1,85 +1,97 @@
-# Testing
+# Testing and verification
 
-The compiler supports match registers, runs, final assertions, and the four output files.
+Tests use C unit programs and POSIX shell integration scripts. They run from
+the compiler repository root; compiler integration uses temporary directories
+and the separately built professor simulator. See [architecture](ARCHITECTURE.md)
+for the algorithms and [roadmap](ROADMAP.md) for outstanding work.
 
-- `make test` builds and runs C unit tests and AST printer integration tests.
-- `make test-sanitize` runs the C unit tests with address and
-  undefined-behavior sanitizers, where supported. Its binaries are separate
-  from the normal tests.
-- `make simulator-check` checks the supplied simulator, the test-only generated
-  transitions, and the compiler's four turnstile output files. It also tests
-  validation failures, output rollback, optional regex DFA minimization, and the three original example machines. The default simulator location is
-  `../fsm`.
-- `make check` runs both checks and builds `fslc`.
-- `make -C ../fsm test` runs the simulator's own test suite separately.
+## Build and test commands
 
-Override the simulator location if needed, for example:
+```sh
+make                         # build ./fslc
+make -C ../fsm               # build the separate simulator
+make test                    # C unit tests and AST-printer integration
+make simulator-check         # simulator and compiler integration tests
+make check                   # both test groups
+make test-sanitize           # C unit tests with ASan and UBSan, if supported
+make -C ../fsm test          # simulator's own tests
+```
+
+`make debug` and `make sanitize` build separate debug and sanitized compilers.
+Sanitized unit binaries live in `build/sanitize/`; `make test-sanitize` runs
+unit tests, not the shell integration suite. `make clean` removes `build/`,
+`fslc`, and `fslc.dSYM`.
+
+`FSM_DIR ?= ../fsm` selects the simulator repository and its fixture paths;
+`FSM_BIN ?= $(FSM_DIR)/fsm` selects the executable. For another location:
 
 ```sh
 make simulator-check FSM_DIR=/path/to/fsm FSM_BIN=/path/to/fsm/fsm
 ```
 
-`FSM_DIR` supplies the simulator's fixture paths; `FSM_BIN` selects the
-executable. The simulator stays outside this repository. Integration tests
-compare the simulator's final state with the generated map and expected result.
+The simulator must be the supplied, unmodified version for compatibility
+checks. No simulator source or fixture is copied into this repository.
 
-The compiler integration test compiles `input.fsl` containing
-`machine turnstile` and checks all four `turnstile.*` files beside the source.
+## Existing unit coverage
 
-`make` builds `./fslc`. `make debug` builds `build/debug/fslc`;
-`make sanitize` builds `build/sanitize/fslc` where sanitizers are supported.
-`make clean` removes project build products, including `fslc` and `build/`.
+| Test | Coverage |
+|---|---|
+| `tests/unit/test_lexer.c` | Tokens, locations, keywords and operators; invalid characters, strings, patterns and punctuation. |
+| `tests/unit/test_parser.c` | Declarations, nested blocks, expression precedence, AST printing and malformed grammar/run items. |
+| `tests/unit/test_semantic.c` | Name resolution, duplicate and undeclared names, types, constants, read-only targets, handler errors, shorthand normalization, sequential evaluation, wrapping and checked arithmetic. Tests include overflow, zero divisors, signed division/remainder and short-circuiting. |
+| `tests/unit/test_regex.c` | Matching and malformed patterns; minimization on constructed and compiled DFAs; start acceptance, dead and unreachable states, single/all-accepting/all-rejecting cases; injected minimizer allocation failures. |
+| `tests/unit/test_fsm.c` | State-store equality and growth, BFS reachability, exact turnstile numbering, sorted alphabets, empty alphabets, hidden matcher progress, matcher-before-handler ordering, multiple matchers, wildcard alphabet and transition limits. |
+| `tests/unit/test_run.c` | Run expansion, nested and zero repeats, empty input, false assertions and oversized counts. |
 
-To inspect a parsed program, run:
+The minimization equivalence test performs BFS over pairs of original and
+minimized DFA states, comparing acceptance and following all 26 letters from
+each reachable pair. Other tests compare shorthand and named-constant programs
+with equivalent explicit/literal programs. This is coverage of selected cases,
+not an exhaustive proof of all FSL programs.
 
-```sh
-make build/test/print_ast
-./build/test/print_ast path/to/program.fsl
-```
+## Existing integration and end-to-end coverage
 
-This prints the syntax tree or a lexical/syntax error with its location. It
-does not perform semantic checks or create compiler output files. The parser
-allows leading blank and comment-only lines, and requires `machine` to be the
-first meaningful declaration.
+`tests/run_tests.sh` runs unit binaries and `tests/integration/print_ast.sh`.
+`make simulator-check` runs the following scripts:
 
-Regex unit tests cover whole-input matching, the supported operators, invalid patterns, and wildcard alphabet expansion. The compiler integrates the engine into state generation.
+- `simulator.sh` checks the unmodified simulator against its supplied
+  turnstile fixture; `generated_fsm.sh` checks a generated turnstile machine.
+- `compiler.sh` compares all four turnstile outputs with reviewed expected
+  files/text, runs the simulator, checks extensions and invalid programs, and
+  exercises output staging, injected installation failures, rollback and a
+  retained recovery copy. It also checks source/output conflicts and a possible
+  source symlink alias.
+- `minimization.sh` checks exact default fixtures, optimized statistics,
+  `/a|b/`, wildcard transition-limit examples, multiple matchers and handlers,
+  no-matcher programs, CLI errors and assertions. It compares visible final
+  values across modes because state IDs may differ.
+- `examples.sh` compiles temporary copies of the three examples, checks output
+  counts and DOT/map/transition consistency, exercises alternative inputs,
+  compares default and minimized behavior, and runs the simulator. It checks
+  the desert transition table, shofar quotient mapping and ma'asrot's 100
+  transitions and out-of-order self-loops. If `dot` is available, it renders
+  temporary SVG files.
 
-Semantic tests exercise declarations, types, name resolution and diagnostics, including named constants, declaration order, immutable names and checked constant expressions. Integration tests compare all four generated files against equivalent literal and explicit-assignment programs. Update-shorthand tests cover upper and lower wraparound, consecutive operations, invalid operands, read-only targets, overflow locations, and equivalence among increment/decrement, compound, and explicit assignments. Arithmetic tests cover precedence, checked multiplication, zero divisors, signed division and remainder, short-circuiting, and use with regex and the other extensions.
-Evaluator tests exercise a single handler, copied input values, statement order,
-range wrapping, overflow, and short-circuit conditions. Match values are advanced before the evaluator executes each handler.
+Expected values come from reviewed fixtures, explicit equivalent FSL programs,
+state/transition properties and the original examples' assertions. Scripts
+read the simulator's reported final state ID and look up the corresponding
+`.map` entry. Exact 100-transition acceptance and rejection above 100 are
+covered. Failure tests check that existing output files are preserved where
+rollback succeeds; four separate output replacements cannot be atomic, and a
+failed restoration can retain a named backup.
 
-State generation tests check exact turnstile numbering, discovery parent links,
-alphabet ordering, unreachable configurations, empty alphabets, and the
-100-transition boundary. Match tests cover hidden matcher progress, initial acceptance, handler ordering, multiple matchers, and wildcard alphabet expansion.
+## Verification status
 
-Run tests cover nested and empty repeats, false assertions, and oversized
-counts. Integration tests compare exact output files and check that existing
-outputs survive failed validation and an injected installation failure. A
-second injected failure verifies that an unrestored backup is retained and its
-path reported. Four separate file replacements cannot be atomic as a group;
-if recovery itself fails, inspect the reported recovery copies.
-
-Publication rejects an output path that is the source path. Since portable C11
-does not provide a file-identity check, it also conservatively rejects an
-existing output whose bytes exactly match the source: that output could be the
-target of a source symlink. This can reject two distinct files with identical
-contents; neither file is changed when that happens.
-
-Optional minimization is exercised with `./fslc --minimize input.fsl`. Tests
-compare default output against fixed pre-extension fixtures and check DFA
-equivalence by BFS over pairs of original and minimized states for all 26
-letters. Constructed DFAs cover equivalent accepting and rejecting states,
-unreachable and dead states, single-state and uniformly accepting/rejecting
-machines; injected allocation failures test cleanup. Integration tests cover
-multiple match registers, handlers, assertions, no matchers, CLI errors,
-transition limits, unchanged existing files, and the unmodified simulator.
-Default and optimized state IDs may differ, so integration tests compare the
-visible values at the simulator's final state rather than requiring equal IDs.
-See the architecture document for measured examples and algorithm complexity.
-
-The example integration tests compile temporary copies in default and minimized
-modes, check all four output files, compare simulator final states with maps,
-and exercise alternative and invalid inputs. They check the complete approved
-desert transition table, shofar's minimized state mapping, and ma'asrot's
-out-of-order self-loops and annual allocations. If Graphviz `dot` is installed,
-the tests also render each generated diagram to temporary SVG files.
+- **Executed locally:** `make check`, `make test-sanitize`, and
+  `make -C ../fsm test` passed on macOS during the documentation cleanup; the
+  simulator suite reported 23 passed. The examples' default counts were also
+  checked: desert 6/78, shofar 9/27, and ma'asrot 25/100 states/transitions;
+  shofar minimized to 6/18.
+- **Outstanding:** build and run the tests and simulator on Ada Linux. Portable
+  C11 and sanitizer success on macOS do not establish Ada compatibility.
+- **Outstanding:** Graphviz `dot` was not available during this cleanup;
+  rendering and visual inspection have not been verified. The conditional test
+  will render diagrams when it is available.
+- **Before submission:** rerun the relevant checks on the final commit and
+  record any environment-specific failures. The [roadmap](ROADMAP.md#future-testing-improvements)
+  retains optional broader testing proposals.
