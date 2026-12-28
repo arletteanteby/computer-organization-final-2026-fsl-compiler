@@ -28,7 +28,13 @@ on g { if condition != PUNISHED { condition = SINNING } }
 on s { if condition != PUNISHED { condition = SINNING } }
 on k { if condition != PUNISHED { condition = SINNING } }
 
-on p { if condition == SINNING { condition = PUNISHED } }
+# Forgiveness does not necessarily erase consequences: after the spies,
+# the wandering decree follows forgiveness in this simplified model.
+on p {
+    if condition == SINNING || condition == FORGIVEN {
+        condition = PUNISHED
+    }
+}
 on r {
     if condition == COMPLAINING || condition == SINNING || condition == PUNISHED {
         condition = REPENTING
@@ -55,4 +61,4 @@ run "hqm"
     # forgiveness and consequences
     "sidp"
 
-assert final condition == FORGIVEN
+assert final condition == PUNISHED

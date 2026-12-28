@@ -48,7 +48,9 @@ variant() {
 
 cp examples/desert.fsl examples/shofar.fsl examples/maasrot.fsl "$tmp/"
 "$FSLC_BIN" "$tmp/desert.fsl"
-verify desert 6 78 'condition=5'
+verify desert 6 78 'condition=3'
+grep -Fx 'after 12 steps, state machine finished successfully at state 4' "$tmp/simulator" >/dev/null
+grep -Fx '4 condition=3' "$tmp/desert.map" >/dev/null
 test "$(tr -d '\n' < "$tmp/desert.inputs")" = 'hqmgprdlsidp'
 # Check all 78 transitions against the approved event table. Columns are
 # the resulting conditions from states 0 (faithful) through 5 (forgiven).
@@ -60,7 +62,7 @@ q 0 0 2 3 4 0
 g 2 2 2 3 2 2
 s 2 2 2 3 2 2
 k 2 2 2 3 2 2
-p 0 1 3 3 4 5
+p 0 1 3 3 4 3
 r 0 4 4 4 4 5
 i 0 1 4 4 4 5
 d 0 1 2 3 5 5
@@ -80,6 +82,11 @@ variant desert '"grdg"' 'condition == SINNING'
 verify desert 6 78 'condition=2'
 variant desert '"mmqq"' 'condition == FAITHFUL'
 verify desert 6 78 'condition=0'
+# Forgiveness can precede consequences: first reach FORGIVEN, then PUNISHED.
+variant desert '"grd"' 'condition == FORGIVEN'
+verify desert 6 78 'condition=5'
+variant desert '"grdp"' 'condition == PUNISHED'
+verify desert 6 78 'condition=3'
 
 "$FSLC_BIN" "$tmp/shofar.fsl"
 verify shofar 9 27 'complete=true'

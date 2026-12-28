@@ -86,10 +86,10 @@ and final assertions; all compile in default mode and fit the simulator's
 The desert demonstration run is `hqm gprdl sidp` (spaces separate the three
 source strings): hunger, quail and manna; the Golden Calf, punishment,
 repentance, forgiveness and the second Luchot; then the spies, intercession,
-forgiveness and punishment. Under the approved transition table, `p` changes
-`SINNING` to `PUNISHED` but is a self-loop in `FORGIVEN`. Consequently this
-run ends in `FORGIVEN`, which the final assertion checks. The transition table
-also permits recurring cycles.
+forgiveness and punishment. The `p` input changes either `SINNING` or
+`FORGIVEN` to `PUNISHED`: in this simplified model forgiveness can coexist
+with consequences, as in the wandering decree after the spies. The run ends
+in `PUNISHED`, and the transition table also permits recurring cycles.
 
 The ma'asrot example is a simplified teaching model, not practical halachic
 guidance. It uses 2% for terumah gedolah and whole-unit arithmetic; each year
