@@ -80,6 +80,8 @@ static void expect_failure(const char *source, const char *message, size_t line)
 
 static void invalid(void)
 {
+    expect_failure("machine m\nreg x : {} = A\n", "enum domain requires at least one member", 2);
+    expect_failure("machine m\nreg x : {A B} = A\n", "expected ',' or '}' after enum member", 2);
     expect_failure("\n# introduction\nreg x : 0..1 = 0\nmachine m\n", "expected 'machine' as the first declaration", 3);
     expect_failure("machine m\non a { x = }\n", "expected expression", 2);
     expect_failure("machine m\non a { x += }\n", "expected expression", 2);
@@ -98,9 +100,24 @@ static void invalid(void)
     expect_failure("machine m\nrun \"a\"\nrun \"b\"\n", "expected final assertion or end of file", 3);
 }
 
+static void enum_declarations(void)
+{
+    const char *source = "machine m\nreg light : {RED,\n # comment\n GREEN,} = RED\n";
+    ParseError error; AstNode *root = parse(source, &error);
+    const AstNode *reg, *domain;
+    CHECK(root != NULL);
+    reg = root->first_child->next_sibling;
+    domain = reg->first_child->next_sibling;
+    CHECK(reg->as.reg.is_enum && domain->kind == AST_ENUM_DOMAIN);
+    CHECK(domain->first_child && domain->first_child->next_sibling);
+    CHECK(domain->first_child->next_sibling->as.text.line == 4);
+    CHECK(domain->next_sibling->kind == AST_NAME);
+    ast_free(root);
+}
+
 int main(void)
 {
-    valid_turnstile(); expressions_and_print(); nested_and_multiline(); invalid();
+    valid_turnstile(); expressions_and_print(); nested_and_multiline(); enum_declarations(); invalid();
     if (failures) { fprintf(stderr, "%d parser test group(s) failed\n", failures); return 1; }
     puts("PASS: parser unit tests");
     return 0;

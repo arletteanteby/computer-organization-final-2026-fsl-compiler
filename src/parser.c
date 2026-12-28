@@ -197,6 +197,20 @@ static AstNode *register_decl(Parser *p)
     if (is(p, TOK_BOOL)) {
         take(p);
         if (n) n->as.reg.is_boolean = 1;
+    } else if (is(p, TOK_LBRACE)) {
+        AstNode *domain = node(p, AST_ENUM_DOMAIN, take(p));
+        if (n) n->as.reg.is_enum = 1;
+        add(n, domain);
+        newlines(p);
+        if (is(p, TOK_RBRACE)) fail(p, "enum domain requires at least one member");
+        while (!p->failed) {
+            add(domain, atom(p, AST_NAME, TOK_IDENTIFIER, "expected enum member"));
+            newlines(p);
+            if (!is(p, TOK_COMMA)) break;
+            take(p); newlines(p);
+            if (is(p, TOK_RBRACE)) break;
+        }
+        if (!p->failed) expect(p, TOK_RBRACE, "expected ',' or '}' after enum member");
     } else {
         add(n, atom(p, AST_NUMBER, TOK_NUMBER, "expected lower bound"));
         expect(p, TOK_RANGE, "expected '..' in register range");

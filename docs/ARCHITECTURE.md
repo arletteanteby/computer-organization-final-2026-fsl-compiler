@@ -106,6 +106,31 @@ other compound forms; `x++`/`x--` use an internal value of one. It preserves
 the original source location and leaves evaluation and wrapping to the
 ordinary assignment path.
 
+### Enumerated register domains
+
+An enum declaration contains an AST domain node with member-name children.
+Semantic analysis creates an owned token array on the corresponding register;
+tokens borrow the source buffer, which must outlive output generation. Each
+register ID identifies a distinct enum domain. Source order gives members
+zero-based ordinals, and FSM configurations store those ordinals in the existing
+visible-register slots. No hidden slots or per-state strings are needed.
+
+An assignment target or an enum-register operand of equality/inequality
+provides the domain for a member on the other side. Unqualified members without
+such context are rejected. Members can be reused across domains, but collisions
+with any register or constant, and duplicate members in one domain, are errors.
+Semantic checking rejects cross-domain values, arithmetic, ordering and
+shorthand before evaluation; assignments do not wrap. The shared output value
+formatter maps an ordinal through its register's metadata for map and DOT output.
+Cleanup frees member arrays, including during partial semantic failure.
+
+For a domain of `m` members and identifiers of length at most `L`, linear member
+lookup costs O(mL), duplicate detection O(m²L), and checking member collisions
+against `D` declarations costs O(mDL). Domain metadata costs O(m) space per
+register; state storage remains one integer slot per visible register. Identifying
+a member that lacks a valid context can scan all domains, costing O(ML) for M
+total members.
+
 ## Expression evaluation
 
 `evaluator.c` evaluates typed expressions and executes handler statements in
@@ -291,7 +316,7 @@ successful output.
 |---|---|---|
 | Lexing | O(B) | O(P) token array; fixed keyword table and geometric growth. |
 | Parsing | O(P) | O(P) AST plus recursion depth. |
-| Semantic names/types | O((D² + E·D)·L + P + B), excluding regex compilation and expression evaluation | O(D) register/constant tables plus normalization nodes. Duplicate and name lookups are linear comparisons, not hashes. Constant initializers are also evaluated. |
+| Semantic names/types | O((D² + E·D)·L + P + B), excluding regex compilation and expression evaluation; enum checks additionally scan members as described above | O(D) register/constant tables plus normalization nodes and enum metadata. Duplicate and name lookups are linear comparisons, not hashes. Constant initializers are also evaluated. |
 | Expression/handler evaluation | O(nodes actually visited) | O(expression/block recursion depth); short-circuiting can skip subtrees. |
 | Thompson NFA | O(p) amortized for pattern length `p` | O(p) NFA and parser stack; NFA state count `N=O(p)`. |
 | DFA subset construction | O(k·Dfa·(N² + Dfa·N + Dfa)) for `k=26`, `Dfa` discovered subsets | O(Dfa·N + k·Dfa + N). Repeated-scan closure can take O(N²); sets are compared linearly and table reallocations can copy rows. `Dfa` may be exponential in `N`. |

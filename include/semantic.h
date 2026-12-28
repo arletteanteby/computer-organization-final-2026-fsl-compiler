@@ -5,13 +5,15 @@
 #include "ast.h"
 #include "regex.h"
 
-typedef enum { VALUE_INTEGER = 1, VALUE_BOOLEAN = 2 } ValueType;
+typedef enum { VALUE_INTEGER = 1, VALUE_BOOLEAN = 2, VALUE_ENUM = 3 } ValueType;
 
 typedef struct {
     Token name;
     ValueType type;
     int readonly;
     int64_t low, high, initial;
+    Token *enum_members; /* Owned array; token text belongs to the source. */
+    size_t enum_count;
     Regex matcher; /* Owned DFA for read-only match registers. */
     size_t matcher_index;
     size_t original_matcher_count; /* DFA size before optional minimization. */

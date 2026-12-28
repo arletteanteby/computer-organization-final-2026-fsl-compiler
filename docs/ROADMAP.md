@@ -63,7 +63,7 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 | Optional — reachability assertions | Check a property across all reachable configurations and provide a shortest input witness using existing BFS parent links. Syntax and failure semantics are undecided; extend lexer/parser, semantics and FSM analysis. | Separate exploration witnesses from the actual run; reconstruct paths via parent IDs and free buffers. Test initial-state failures, cycles, multiple witnesses and match progress. | High effort; demonstrates BFS and verification, but adds language and reporting complexity. |
 | Optional — `else if` | Express condition chains, potentially lowering to nested conditionals in parser/AST. Exact grammar and source locations need review. | Preserve evaluation order and diagnostic locations; check nested else association, multiline input and short-circuit behavior. Own any new AST nodes under existing tree rules. | Low–medium effort; readable programs, modest algorithmic novelty. |
 | Optional — `switch` | Dispatch among cases; decide syntax, matching, defaults, duplicates and fall-through before implementing. Potentially lower to existing conditionals. | Extend lexer/parser, semantic checking and possibly AST normalization; test invalid/duplicate cases, default and nesting. New nodes or lowered trees need normal ownership/cleanup. | High effort; convenient for multiway state logic but has many semantic choices. |
-| Optional — named-value registers | The professor suggested sets such as `{red, yellow, green}` as a possible extension; no project syntax was approved. | Would need a type/domain representation, name resolution, map formatting and assignment checks. Test duplicate values, invalid assignments and compatibility with integer/Boolean registers. | High effort; expressive demonstrations, but substantially expands type and output semantics. |
+| Completed — named-value registers | Register-specific enum domains use contextual member resolution and strong typing. | Ordinals occupy existing state slots; persistent domain metadata supplies symbolic output. | See the architecture and testing documents for design and verification. |
 
 ## Deferred optimizations
 
@@ -169,7 +169,7 @@ actual-run tracing for visible presentation value; (2) Graphviz highlighting
 if the trace representation proves useful; (3) safe constant folding as a
 small compiler optimization; (4) `else if` for syntax practice; (5) source
 tracing or reachability assertions for deeper compiler/BFS work; and (6)
-`switch`, named-value registers, or performance restructuring only if a
+`switch` or performance restructuring only if a
 specific use case justifies their complexity. This order is **optional** and
 not a commitment to implement any feature. Define syntax, ownership, tests and
 regression risks before selecting one.

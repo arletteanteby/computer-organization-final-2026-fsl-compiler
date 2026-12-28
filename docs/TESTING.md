@@ -110,3 +110,13 @@ and a failed restoration can retain a named backup.
 - **Before submission:** rerun the relevant checks on the final commit and
   record any environment-specific failures. The [roadmap](ROADMAP.md#future-testing-improvements)
   retains optional broader testing proposals.
+
+## Enumerated registers
+
+Parser and semantic unit tests cover enum lists, source locations, contextual
+resolution, distinct domains, collisions, incompatible types and evaluation.
+`tests/integration/enums.sh` builds temporary enum versions of Desert and
+Ma'asrot, compares their simulator inputs and transition files byte for byte
+with the originals, translates their symbolic maps for comparison, checks DOT
+labels, flags and simulator final states, and checks output preservation on
+failure. The official examples remain integer-based.

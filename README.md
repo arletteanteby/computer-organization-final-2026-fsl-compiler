@@ -115,6 +115,25 @@ selected. It does not minimize the final combined FSM or raise the simulator's
 100-transition limit. `--pretty` can be used independently or with `--minimize`;
 it groups visual edges without minimizing the machine.
 
+### Enumerated registers
+
+An enum register has its own domain of symbolic values:
+
+```fsl
+reg light : {RED, YELLOW, GREEN} = RED
+on a { if GREEN != light { light = GREEN } }
+```
+
+Members are case-sensitive; lists may span lines and have a trailing comma.
+Initialization and assignments use a member of the target domain. Equality and
+inequality work in either operand order; arithmetic, ordering and update
+shorthand do not. Separate register declarations define distinct types, even
+if their members match. A member name may be reused in different domains but
+may not collide with any register or constant. An unqualified member needs a
+register or assignment target to provide its domain; `RED == GREEN` alone is
+invalid. The compiler stores ordinals internally and prints symbolic values in
+`.map`, `.dot` and `.pretty.dot`; `.fsm` and `.inputs` remain unchanged.
+
 ## Original example machines
 
 The three programs use a biblical or Jewish theme. Their rules are simplified

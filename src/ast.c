@@ -17,7 +17,7 @@ static const char *kind_name(AstKind kind)
         "program", "register", "match", "handler", "run", "assert",
         "block", "else", "assignment", "if", "repeat", "string",
         "name", "number", "boolean", "pattern", "unary", "binary",
-        "constant", "constant value", "integer value"
+        "constant", "constant value", "integer value", "enum domain", "enum value"
     };
     return names[kind];
 }
@@ -31,8 +31,8 @@ static int print_node(FILE *out, const AstNode *node, const char *source, size_t
     for (i = 0; i < depth; i++) if (fputs("  ", out) == EOF) return 0;
     if (fputs(kind_name(node->kind), out) == EOF) return 0;
     if (node->kind == AST_REGISTER &&
-        fputs(node->as.reg.is_boolean ? ": bool" : ": integer", out) == EOF) return 0;
-    if ((node->kind == AST_NAME || node->kind == AST_NUMBER ||
+        fputs(node->as.reg.is_enum ? ": enum" : node->as.reg.is_boolean ? ": bool" : ": integer", out) == EOF) return 0;
+    if ((node->kind == AST_NAME || node->kind == AST_ENUM_VALUE || node->kind == AST_NUMBER ||
         node->kind == AST_BOOLEAN || node->kind == AST_STRING || node->kind == AST_PATTERN ||
         node->kind == AST_UNARY || node->kind == AST_BINARY)) {
         if (fputs(": ", out) == EOF ||

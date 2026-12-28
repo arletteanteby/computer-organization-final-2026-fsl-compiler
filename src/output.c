@@ -58,6 +58,12 @@ static int values(FILE *file, const SemanticProgram *program, const int64_t *v, 
             fputc('=', file) == EOF) return 0;
         if (program->registers[i].type == VALUE_BOOLEAN) {
             if (fputs(v[i] ? "true" : "false", file) == EOF) return 0;
+        } else if (program->registers[i].type == VALUE_ENUM) {
+            const Register *reg = &program->registers[i];
+            Token member;
+            if (v[i] < 0 || (uint64_t)v[i] >= reg->enum_count) return 0;
+            member = reg->enum_members[(size_t)v[i]];
+            if (fwrite(program->source + member.offset, 1, member.length, file) != member.length) return 0;
         } else if (fprintf(file, "%" PRId64, v[i]) < 0) return 0;
     }
     return 1;

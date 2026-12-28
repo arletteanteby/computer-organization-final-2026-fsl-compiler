@@ -215,9 +215,49 @@ static void match_handler(void)
     semantic_free(&p); ast_free(tree);
 }
 
+static void enums(void)
+{
+    const char *source = "machine m\nreg engine : {OFF, ON} = OFF\n"
+        "reg alarm : {OFF, ON} = OFF\nreg flag : bool = false\n"
+        "on a { engine = ON; alarm = OFF; if ON == engine && alarm != ON { flag = true } }\n";
+    AstNode *tree = parse(source); SemanticProgram p; SemanticError s; EvalError e;
+    int64_t input[] = {0, 0, 0}, output[3];
+    CHECK(tree && semantic_analyze(tree, source, &p, &s));
+    CHECK(p.registers[0].type == VALUE_ENUM && p.registers[0].enum_count == 2);
+    CHECK(evaluate_handler(&p, input, 'a', output, &e));
+    CHECK(output[0] == 1 && output[1] == 0 && output[2] == 1);
+    semantic_free(&p); ast_free(tree);
+    {
+        const char *single = "machine m\nreg x : {ONLY,} = ONLY\non a { x = x }\n";
+        AstNode *t = parse(single); SemanticProgram program; SemanticError error;
+        CHECK(t && semantic_analyze(t, single, &program, &error));
+        CHECK(program.registers[0].initial == 0 && program.registers[0].enum_count == 1);
+        semantic_free(&program); ast_free(t);
+    }
+    invalid("machine m\nreg x : {A, A} = A\n", "duplicate enum member", 2);
+    invalid("machine m\nreg x : {A} = A\nreg y : {B, B} = B\n", "duplicate enum member", 3);
+    invalid("machine m\nreg x : {A} = A\nconst A = 1\n", "enum member conflicts with register or constant", 2);
+    invalid("machine m\nreg x : {A} = A\nreg A : bool = true\n", "enum member conflicts with register or constant", 2);
+    invalid("machine m\nreg x : {A} = A\non a { x = 1 }\n", "assignment has the wrong type", 3);
+    invalid("machine m\nreg x : {A} = A\non a { x = true }\n", "assignment has the wrong type", 3);
+    invalid("machine m\nreg x : {A} = B\n", "undeclared register", 2);
+    invalid("machine m\nreg x : {A} = A\non a { x = B }\n", "undeclared register", 3);
+    invalid("machine m\nreg x : {A} = A\non a { x = x + 1 }\n", "arithmetic and ordering require integer operands", 3);
+    invalid("machine m\nreg x : {A} = A\non a { x += 1 }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nreg x : {A} = A\non a { x-- }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nreg x : {A} = A\non a { if x == 2 { } }\n", "equality operands must have the same type", 3);
+    invalid("machine m\nreg x : {A} = A\nreg y : 0..1 = 0\non a { y = x }\n", "assignment has the wrong type", 4);
+    invalid("machine m\nreg x : {A} = A\nreg y : bool = false\non a { y = x }\n", "assignment has the wrong type", 4);
+    invalid("machine m\nreg x : {A} = A\non a { x++ }\n", "compound assignment requires integer operands", 3);
+    invalid("machine m\nreg x : {A} = A\non a { if x < A { } }\n", "enum member requires a matching domain context", 3);
+    invalid("machine m\nreg x : {A} = A\non a { if A == A { } }\n", "enum member requires a matching domain context", 3);
+    invalid("machine m\nreg x : {A} = A\nreg y : {A} = A\non a { x = y }\n", "enum assignment has a different domain", 4);
+    invalid("machine m\nreg x : {A} = A\nreg y : {A} = A\non a { if x == y { } }\n", "enum operands belong to different domains", 4);
+}
+
 int main(void)
 {
-    transition(); boundary_and_short_circuit(); errors(); constants(); compound_assignment(); increment_decrement(); arithmetic(); match_handler();
+    transition(); boundary_and_short_circuit(); errors(); constants(); compound_assignment(); increment_decrement(); arithmetic(); match_handler(); enums();
     if (failures) { fprintf(stderr, "%d semantic/evaluator test group(s) failed\n", failures); return 1; }
     puts("PASS: semantic and evaluator unit tests"); return 0;
 }

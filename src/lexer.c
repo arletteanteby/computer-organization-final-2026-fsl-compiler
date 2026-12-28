@@ -117,6 +117,7 @@ static int scan_one(Lexer *lexer)
         case '(': token.kind = TOK_LPAREN; break;
         case ')': token.kind = TOK_RPAREN; break;
         case ';': token.kind = TOK_SEMICOLON; break;
+        case ',': token.kind = TOK_COMMA; break;
         case '+': case '-':
             if (lexer->pos < lexer->length && lexer->source[lexer->pos] == '=') {
                 advance(lexer); token.kind = c == '+' ? TOK_PLUS_ASSIGN : TOK_MINUS_ASSIGN;
