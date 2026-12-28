@@ -36,13 +36,9 @@ design changes require discussion before implementation.
   Graphviz and visually inspect them; complete a final documentation review.
   The earlier layout also proposed a dedicated `docs/LANGUAGE.md` reference;
   creating one remains optional if the README and architecture are insufficient.
-  Graphviz was not available in the local environment during this cleanup.
-- **Required before submission — GitHub:** the assignment calls for a public
-  repository. The GitHub connector reported this repository **private** during
-  this cleanup; verify visibility again at submission and change it only with
-  explicit authorization. Remote `main` matched local `main` at commit
-  `2b4b44a` when this documentation branch was started. Recheck that all
-  intended commits are pushed at submission.
+- **Required before submission — GitHub:** verify the repository is public,
+  all intended commits are pushed, and the final implementation is on `main`.
+  Change visibility only with explicit authorization.
 - **Required before submission — presentation and oral examination:** prepare
   the three examples and be able to explain every submitted algorithm and code
   path, including authorship and AI-assisted work.
@@ -121,15 +117,21 @@ Difficulty estimates are relative and assume preserving the existing baseline.
   assignment's unmodified-simulator requirement remains **Awaiting confirmation**;
   no limit change is implied.
 
+### Documented implementation decision
+
+- **Output base name:** output files use the declared machine name in the source
+  directory. The general assignment example uses matching source and machine
+  names, while its specific FSL language description assigns the output base to
+  the declared machine name. Thus `example.fsl` containing `machine desert`
+  produces `desert.fsm`, `desert.inputs`, `desert.map` and `desert.dot` beside
+  the source. This is an implementation decision, not a reported individual
+  confirmation by the professor.
+
 ### Awaiting confirmation or review
 
 - **First line:** the assignment says `machine` must be the first line; the
   parser accepts preceding blank or comment-only lines as long as it is the
   first meaningful declaration. Confirm that interpretation.
-- **Output base name:** the general assignment example uses the source file
-  name, while its FSL language description says the declared machine name
-  supplies output names. The compiler uses the machine name in the source
-  directory; confirm for mismatched names.
 - **Lexical and grammar interpretations:** confirm ASCII/case-sensitive names
   and reserved keywords; lowercase, unescaped run strings and empty strings;
   multiline expressions; empty handler/conditional blocks; nonempty repeat

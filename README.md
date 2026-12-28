@@ -65,8 +65,9 @@ base. For example, `machine shofar` produces:
 | `shofar.map` | Each generated state number followed by visible register values; interpret the simulator's final state here. |
 | `shofar.dot` | A Graphviz directed graph with state/value labels and input-labeled edges. |
 
-Match registers appear as Boolean values in the map. Distinct states can have
-identical map lines when their hidden matcher progress differs.
+Match registers appear as Boolean values in the map. Distinct states can
+display identical visible register values when their hidden matcher progress
+differs.
 
 ## Supported FSL functionality
 
@@ -115,8 +116,11 @@ rulings. Counts below are for default compilation.
 | [Shofar](examples/shofar.fsl): shofar combinations | `t` tekiah, `s` shevarim, `r` teruah | `complete` matches one or more `tsrt`, `tst`, or `trt` combinations. The run contains 30 individual sounds. | Regex alternation and repetition, hidden matcher states and optional minimization. **9 states, 27 transitions**. |
 | [Ma'asrot](examples/maasrot.fsl): six harvest years before Shemitah | `t` terumah, `r` ma'aser rishon, `l` the Levi's terumah, `m` second tithe | `year` and `step` track progress; `grain`, `kohen` and `levi` track current-year values; `sheni` and `ani` accumulate second tithes. The run processes six 5,000-unit harvests. | Arithmetic, constants, update shorthand and ordered assignments. **25 reachable states, 100 transitions**. |
 
-For shofar, `--minimize` reduces the matcher and combined machine from 9 to 6
-states and from 27 to 18 transitions: 33.3%. Ma'asrot demonstrates that BFS
+For shofar, `--minimize` reduces the internal matcher from 9 states to 6. Its
+DFA table covers all 26 lowercase letters, so it has 234 entries by default and
+156 when minimized. The combined FSM also falls from 9 states to 6, with its
+emitted transitions for the three-letter alphabet reduced from 27 to 18
+(33.3%). Ma'asrot demonstrates that BFS
 explores reachable configurations, not every combination allowed by register
 bounds. Its sequential assignments calculate the Kohen's 149 units, Levi's
 441, second tithe's 441 and remaining 3,969 each year.

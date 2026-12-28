@@ -7,25 +7,35 @@ records open interpretations and ideas that are not implemented.
 ## Architecture overview
 
 ```mermaid
-flowchart LR
-    Source[FSL source] --> Lexer[lexer.c: tokens]
-    Lexer --> Parser[parser.c: AST]
-    Parser --> Semantic[semantic.c: validate and normalize]
-    Semantic --> Regex[regex.c: NFA and DFA]
-    Regex --> Min[regex_minimize.c: optional Moore refinement]
-    Semantic --> FSM[fsm.c: reachable-state BFS]
-    Min --> FSM
-    FSM --> Store[state_store.c: state lookup]
-    FSM --> Eval[evaluator.c: handlers and expressions]
-    FSM --> Run[run.c: expand run and check assertions]
-    Run --> Output[output.c: stage and publish four files]
-    Source --> Output
+flowchart TB
+    Source["FSL source"] --> Lexer["lexer.c: tokenize"]
+    Lexer --> Parser["parser.c: construct AST"]
+    Parser --> Declarations["semantic.c: declaration pass"]
+    Declarations --> HasMatch{"Match declarations?"}
+    HasMatch -- Yes --> NFA["regex.c: parse pattern and build Thompson NFA"]
+    NFA --> Subset["regex.c: subset construction to DFA"]
+    Subset --> Minimize{"--minimize enabled?"}
+    Minimize -- Yes --> Moore["regex_minimize.c: Moore partition refinement"]
+    Minimize -- No --> Matcher["Use original DFA"]
+    Moore --> More{"More matchers?"}
+    Matcher --> More
+    More -- Yes --> NFA
+    More -- No --> Check["semantic.c: type-check and normalize"]
+    HasMatch -- No --> Check
+    Check --> FSM["fsm.c: generate reachable FSM by BFS"]
+    FSM --> Run["run.c: expand and simulate run"]
+    Run --> Assert["run.c: check final assertions"]
+    Assert --> Output["output.c: stage and publish files"]
+    Check -. evaluates constant initializers .-> Eval["evaluator.c: expression and handler evaluation"]
+    FSM -. evaluates handlers .-> Eval
+    Assert -. evaluates final expressions .-> Eval
+    FSM -. finds or stores states .-> Store["state_store.c: state lookup and storage"]
 ```
 
 `main.c` loads the source, calls the lexer, parser, semantic analyzer, FSM
 generator, run evaluator, and output publisher in that order, and owns their
-cleanup. Regex compilation—and optional minimization—occur during semantic
-analysis. `fsm.c` advances matchers and calls the evaluator for handlers;
+cleanup. Regex compilation—and optional minimization—occur as each match
+declaration is processed in semantic analysis's first pass. `fsm.c` advances matchers and calls the evaluator for handlers;
 `run.c` later follows generated transitions and calls the evaluator for final
 assertions. Headers in `include/` define the interfaces. `ast.c` owns tree
 cleanup and printing; `tools/print_ast.c` exposes the parser-only printer.
@@ -138,10 +148,19 @@ alphabet metadata are preserved.
 This is opt-in: default matcher states and output numbering stay unchanged.
 The combined FSM is not minimized. A smaller matcher does not necessarily
 reduce the combined machine, because reachable combinations also depend on
-other matchers and registers. In the shofar example the matcher and combined
-machine reduce from 9 to 6 states, and from 27 to 18 transitions. Regex unit
-tests explore reachable pairs of original and minimized states and check
-acceptance after every possible next letter.
+other matchers and registers. In the shofar example, minimization reduces the
+internal matcher from nine states to six. The resulting combined FSM also
+reduces from nine states to six, with 27 to 18 emitted transitions (33.3%).
+
+| Shofar measurement | Default | Minimized |
+|---|---:|---:|
+| Internal regex DFA states | 9 | 6 |
+| Internal DFA table entries (states × 26 letters) | 234 | 156 |
+| Combined FSM states | 9 | 6 |
+| Emitted FSM transitions (states × 3 input letters) | 27 | 18 |
+
+Regex unit tests explore reachable pairs of original and minimized states and
+check acceptance after every possible next letter.
 
 ## State representation and storage
 
@@ -153,9 +172,12 @@ rather than retaining pointers across insertion. Each record stores its
 first-discovery parent and incoming letter, with `SIZE_MAX` as the initial
 parent. Those links describe BFS discovery, not the actual run.
 
-Hidden IDs affect equality even when two `.map` lines display the same Boolean
-values: the future matches may differ. With `--minimize`, equivalent hidden
-progress may instead share an ID. The store frees all configuration arrays and
+Hidden IDs affect equality even when distinct states display identical visible
+register values: their future matches may differ. For example, in the default
+shofar machine, state 0 and state 2 both display `complete=false`. State 0 is
+the start; state 2 follows `t` and has different matcher progress. Their map
+entries have different state IDs even though their displayed values match.
+With `--minimize`, equivalent hidden progress may instead share an ID. The store frees all configuration arrays and
 its record array; it leaves its state unchanged on allocation failure.
 
 ## FSM generation
@@ -187,6 +209,10 @@ this phase follows only the specified run, including repeated visits.
 
 `output.c` formats `.fsm` transitions, `.inputs` letters, `.map` visible values,
 and a `.dot` directed graph. Names use `machine NAME` in the source directory.
+For example, `example.fsl` declaring `machine desert` produces `desert.fsm`,
+`desert.inputs`, `desert.map` and `desert.dot` beside the source. The general
+assignment example uses matching source and machine names; the FSL language
+description explicitly assigns the output base to the declared machine name.
 All semantic checks, BFS, run execution and assertions complete before output
 publication. The publisher writes each file to an exclusively created staging
 file, closes it, reserves or backs up destinations, and installs the four files.
@@ -217,13 +243,18 @@ input and large eager DFAs can still exhaust stack or memory.
 
 ## Algorithmic complexity
 
-These are implementation-level worst-case bounds, excluding allocator and I/O
-costs unless stated. `B` is source bytes, `P` token/AST nodes, `D` declarations,
+These are implementation-level worst-case bounds, excluding allocator
+management and I/O costs unless stated. Array-growth copy costs are included;
+the Thompson construction bound is amortized over geometric growth. `B` is source bytes, `P` token/AST nodes, `D` declarations,
 `E` name references, `L` maximum name length, `R` registers, `M` matchers,
 `W=R+M`, `S` reachable combined states, `A≤26` alphabet letters, `T=S*A` on a
 successful complete machine, `H` work to evaluate one handler, `U` expanded
-run length, `Q` run-AST nodes, `h` nesting depth, and `Z` total work to evaluate
-final assertions. The 100-transition limit bounds `T` for successful output.
+run length, `Q` run-AST nodes, `h` run-AST depth (at least 1), and `Z` total
+work to evaluate final assertions. For regexes, `p` is pattern length,
+`N=O(p)` is the NFA state count, `Dfa` is the number of discovered subsets,
+`k=26` is the number of letters, `n` is the input DFA state count and `r≤n`
+is its reachable state count. The 100-transition limit bounds `T` for
+successful output.
 
 | Operation | Time | Additional space and notes |
 |---|---|---|
@@ -234,9 +265,9 @@ final assertions. The 100-transition limit bounds `T` for successful output.
 | Thompson NFA | O(p) amortized for pattern length `p` | O(p) NFA and parser stack; NFA state count `N=O(p)`. |
 | DFA subset construction | O(k·Dfa·(N² + Dfa·N + Dfa)) for `k=26`, `Dfa` discovered subsets | O(Dfa·N + k·Dfa + N). Repeated-scan closure can take O(N²); sets are compared linearly and table reallocations can copy rows. `Dfa` may be exponential in `N`. |
 | Moore minimization | O(n + k·r³) | O(n) temporary arrays and O(k·r) new table for `n` input states and `r≤n` reachable states. |
-| State lookup | O(S·W) per candidate | O(S·W) stored configuration values, plus O(S) records. |
-| Combined BFS | O(T·(R + M + H + S·W) + P + B) | O(S·W + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
-| Run expansion and simulation | O(Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Transition lookup is linear in `T`. |
+| State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
+| Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
+| Run expansion and simulation | O(P + B + Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; transition lookup is linear in `T`. |
 | Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four replacements and possible rollback are separate operations. |
 
 ## Design decisions and tradeoffs
