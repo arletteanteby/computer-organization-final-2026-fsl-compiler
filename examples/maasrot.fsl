@@ -3,20 +3,24 @@ machine maasrot
 # A simplified grain-allocation model for six years before Shemitah.
 # Each harvest starts at 5000 whole units; this is a teaching model, not
 # practical halachic guidance. All percentages divide evenly for this harvest.
-# Inputs: t = terumah gedolah, r = ma'aser rishon, l = Levi's terumah,
-# m = ma'aser sheni or ani. Out-of-order actions leave the state unchanged.
+# Out-of-order actions leave the state unchanged.
+# @input t Terumah Gedolah
+# @input r Ma'aser Rishon
+# @input l Terumat Ma'aser
+# @input m Ma'aser Sheni or Ma'aser Ani
 const HARVEST = 5000
-const BEFORE_TERUMAH = 0
-const BEFORE_RISHON = 1
-const BEFORE_LEVI_TERUMAH = 2
-const BEFORE_SECOND_TITHE = 3
-const FINISHED = 4
 
 # year and step track the stage; grain is the farmer's unrestricted grain.
 # kohen and levi record the current year's portions; sheni and ani accumulate
 # the second tithes across the six years.
 reg year : 1..6 = 1
-reg step : 0..4 = BEFORE_TERUMAH
+reg step : {
+    BEFORE_TERUMAH,
+    BEFORE_RISHON,
+    BEFORE_LEVI_TERUMAH,
+    BEFORE_SECOND_TITHE,
+    FINISHED
+} = BEFORE_TERUMAH
 reg grain : 0..5000 = HARVEST
 reg kohen : 0..500 = 0
 reg levi : 0..500 = 0
@@ -27,21 +31,21 @@ on t {
     if step == BEFORE_TERUMAH {
         kohen = grain * 2 / 100
         grain -= kohen
-        step++
+        step = BEFORE_RISHON
     }
 }
 on r {
     if step == BEFORE_RISHON {
         levi = grain / 10
         grain -= levi
-        step++
+        step = BEFORE_LEVI_TERUMAH
     }
 }
 on l {
     if step == BEFORE_LEVI_TERUMAH {
         kohen += levi / 10
         levi -= levi / 10
-        step++
+        step = BEFORE_SECOND_TITHE
     }
 }
 on m {
@@ -60,7 +64,7 @@ on m {
             levi = 0
             step = BEFORE_TERUMAH
         } else {
-            step++
+            step = FINISHED
         }
     }
 }

@@ -1,7 +1,10 @@
 machine shofar
 
 # Simplified model of shofar combinations heard on Rosh Hashanah.
-# t = tekiah, s = shevarim, r = teruah. The read-only match register
+# @input t Tekiah
+# @input s Shevarim
+# @input r Teruah
+# The read-only match register
 # complete is true when the entire input is one or more valid combinations:
 # tashrat tsrt, tashat tst, or tarat trt. Partial/invalid input is false.
 # The hidden DFA state remembers progress even when complete is false.

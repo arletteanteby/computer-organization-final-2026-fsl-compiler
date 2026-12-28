@@ -31,6 +31,7 @@ int main(int argc, char **argv)
 {
     FILE *file; char *source; size_t length;
     TokenList tokens; LexError lex; ParseError parse; SemanticError semantic;
+    InputAnnotations inputs;
     FsmError fsm_error; RunError run_error; OutputError output_error;
     AstNode *tree; SemanticProgram program; Fsm fsm; RunResult run;
     int status = 1, minimize = 0, pretty = 0, options_done = 0, i;
@@ -59,6 +60,7 @@ int main(int argc, char **argv)
     if (!lex_source(source, length, &tokens, &lex)) {
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, lex.line, lex.column, lex.message); goto source_done;
     }
+    inputs = tokens.inputs;
     if (!parse_program(&tokens, &tree, &parse)) {
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, parse.line, parse.column, parse.message); goto tokens_done;
     }
@@ -66,6 +68,7 @@ int main(int argc, char **argv)
     if (!semantic_analyze_with_options(tree, source, &program, &semantic, minimize)) {
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, semantic.line, semantic.column, semantic.message); goto tree_done;
     }
+    program.inputs = inputs;
     if (minimize) {
         size_t i;
         for (i = 0; i < program.count; i++) {

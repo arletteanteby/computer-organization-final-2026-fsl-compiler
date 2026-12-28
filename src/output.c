@@ -76,26 +76,168 @@ typedef struct {
     unsigned char letters[26];
 } TransitionGroup;
 
+typedef struct {
+    unsigned char absorbing, accepting, can_accept;
+} VisualState;
+
+#define COLOR_ORDINARY "#EFF6FF"
+#define COLOR_INITIAL "#DCFCE7"
+#define COLOR_ACCEPTING "#F3E8FF"
+#define COLOR_DEAD "#FEE2E2"
+
+/* HTML-label text is length-aware. Wrap long descriptions to avoid allowing
+ * a single annotation to make the legend arbitrarily wide. */
+static int html_text(FILE *file, const char *text, size_t length)
+{
+    size_t i, column = 0;
+    for (i = 0; i < length; i++) {
+        unsigned char c = (unsigned char)text[i];
+        const char *escaped = NULL;
+        if (column >= 42 && (c & 0xc0) != 0x80) {
+            if (fputs("<BR ALIGN=\"LEFT\"/>", file) == EOF) return 0;
+            column = 0;
+        }
+        switch (c) {
+        case '&': escaped = "&amp;"; break;
+        case '<': escaped = "&lt;"; break;
+        case '>': escaped = "&gt;"; break;
+        case '"': escaped = "&quot;"; break;
+        case '\'': escaped = "&#39;"; break;
+        /* Graphviz decodes entities before substituting its own escapes. */
+        case '\\': escaped = "&#92;&#92;"; break;
+        default: break;
+        }
+        if (escaped) { if (fputs(escaped, file) == EOF) return 0; }
+        else if (fputc(c < 32 || c == 127 ? ' ' : c, file) == EOF) return 0;
+        column++;
+    }
+    return 1;
+}
+
+/* Graph-level HTML labels are separate from FSM nodes and transitions. */
+static int write_legend(FILE *file, const SemanticProgram *program,
+                        const Fsm *fsm, const VisualState *states, int regex_only)
+{
+    const InputAnnotations *inputs = &program->inputs;
+    unsigned char letters[26]; size_t count = 0, i, cols, longest = 0;
+    int ordinary = 0, accepting = 0, dead = 0, absorbing = 0;
+    for (i = 0; i < inputs->count; i++) {
+        size_t letter = inputs->order[i];
+        if (fsm->alphabet[letter]) {
+            letters[count++] = (unsigned char)letter;
+            if (inputs->descriptions[letter].length > longest)
+                longest = inputs->descriptions[letter].length;
+        }
+    }
+    for (i = 0; i < fsm->states.count; i++) {
+        if (states[i].accepting) accepting = 1;
+        else if (regex_only && !states[i].can_accept) dead = 1;
+        else if (i != 0 && !states[i].absorbing) ordinary = 1;
+        if (states[i].absorbing) absorbing = 1;
+    }
+    if (fputs("  graph [label=<<TABLE BORDER=\"1\" COLOR=\"#CBD5E1\" BGCOLOR=\"#F8FAFC\" CELLBORDER=\"0\" CELLSPACING=\"0\" CELLPADDING=\"5\">\n", file) == EOF) return 0;
+#ifdef FSL_OUTPUT_TESTING
+    if (getenv("FSL_TEST_FAIL_LEGEND_WRITE")) return 0;
+#endif
+    if (count) {
+        cols = count <= 4 ? count : count <= 12 ? 2 : 3;
+        if (longest > 60) cols = 1;
+        else if (longest > 30 && cols > 2) cols = 2;
+        if (fputs("<TR><TD><B>Input Legend</B></TD></TR>\n<TR><TD><TABLE BORDER=\"0\" CELLBORDER=\"0\" CELLSPACING=\"2\">\n", file) == EOF) return 0;
+        for (i = 0; i < count; i++) {
+            size_t index = letters[i]; Token d = inputs->descriptions[index];
+            if (i % cols == 0 && fputs("<TR>", file) == EOF) return 0;
+            if (fprintf(file, "<TD ALIGN=\"LEFT\"><B>%c</B>&#160; ", (int)('a' + index)) < 0 ||
+                !html_text(file, program->source + d.offset, d.length) || fputs("</TD>", file) == EOF) return 0;
+            if (i % cols == cols - 1 || i + 1 == count) {
+                size_t remaining = cols - 1 - i % cols;
+                while (remaining--) if (fputs("<TD></TD>", file) == EOF) return 0;
+                if (fputs("</TR>\n", file) == EOF) return 0;
+            }
+        }
+        if (fputs("</TABLE></TD></TR>\n", file) == EOF) return 0;
+    }
+    if (fputs("<TR><TD><B>State Key</B></TD></TR>\n<TR><TD><TABLE BORDER=\"0\" CELLBORDER=\"1\" COLOR=\"#CBD5E1\" CELLSPACING=\"3\" CELLPADDING=\"4\"><TR>"
+              "<TD>Initial: start arrow</TD>", file) == EOF) return 0;
+    if (ordinary && fputs("<TD BGCOLOR=\"" COLOR_ORDINARY "\">Ordinary</TD>", file) == EOF) return 0;
+    if (accepting && fputs("<TD BGCOLOR=\"" COLOR_ACCEPTING "\">Regex accepting: double border</TD>", file) == EOF) return 0;
+    if (dead && fputs("<TD BGCOLOR=\"" COLOR_DEAD "\">Rejecting dead: dashed border</TD>", file) == EOF) return 0;
+    if (absorbing && fputs("<TD>Absorbing: heavy border</TD>", file) == EOF) return 0;
+    return fputs("</TR></TABLE></TD></TR>\n</TABLE>>];\n", file) != EOF;
+}
+
+/* Nonempty alphabets have at least one transition per reachable state, so
+ * the 100-transition limit bounds their state count. An empty alphabet has
+ * exactly the initial state. Reverse scans include nonabsorbing dead cycles. */
+static void classify_states(const Fsm *fsm, VisualState *states, int regex_only)
+{
+    size_t i;
+    int has_input = 0, changed;
+    for (i = 0; i < 26; i++) if (fsm->alphabet[i]) has_input = 1;
+    for (i = 0; i < fsm->states.count; i++) {
+        states[i].absorbing = (unsigned char)has_input;
+        states[i].accepting = (unsigned char)(regex_only && fsm->states.states[i].values[0] != 0);
+        states[i].can_accept = states[i].accepting;
+    }
+    for (i = 0; i < fsm->transition_count; i++) {
+        FsmTransition t = fsm->transitions[i];
+        if (t.from != t.to) states[t.from].absorbing = 0;
+    }
+    if (!regex_only) return;
+    do {
+        changed = 0;
+        for (i = 0; i < fsm->transition_count; i++) {
+            FsmTransition t = fsm->transitions[i];
+            if (states[t.to].can_accept && !states[t.from].can_accept) {
+                states[t.from].can_accept = 1;
+                changed = 1;
+            }
+        }
+    } while (changed);
+}
+
 static int write_pretty(FILE *file, const SemanticProgram *program,
                         const Fsm *fsm, Token machine)
 {
     TransitionGroup groups[FSM_MAX_TRANSITIONS] = {{0}};
+    VisualState states[FSM_MAX_TRANSITIONS + 1] = {{0}};
+    int regex_only = program->count == 1 && program->registers[0].readonly;
     size_t group_count = 0, i, j, letter;
+    classify_states(fsm, states, regex_only);
     if (fputs("digraph fsm {\n"
-              "  graph [rankdir=LR, nodesep=0.6, ranksep=1.0, splines=true, bgcolor=\"white\", pad=0.3, labelloc=t, fontname=\"Helvetica\", fontsize=16, label=\"Machine: ", file) == EOF ||
+              "  graph [rankdir=LR, nodesep=0.6, ranksep=1.0, splines=true, bgcolor=\"white\", pad=0.3, labelloc=b, fontname=\"Helvetica\", fontsize=11];\n"
+              "  node [shape=box, style=\"rounded,filled\", fontname=\"Helvetica\", fontsize=12, fillcolor=\"" COLOR_ORDINARY "\", color=\"#475569\", fontcolor=\"#0F172A\", margin=\"0.18,0.12\"];\n"
+              "  edge [fontname=\"Helvetica\", fontsize=11, color=\"#64748B\", fontcolor=\"#334155\", arrowsize=0.8];\n"
+              "  subgraph cluster_machine {\n"
+              "  graph [label=\"Machine: ", file) == EOF ||
         fwrite(program->source + machine.offset, 1, machine.length, file) != machine.length ||
-        fputs("\"];\n"
-              "  node [shape=box, style=\"rounded,filled\", fontname=\"Helvetica\", fontsize=12, fillcolor=\"#EFF6FF\", color=\"#475569\", fontcolor=\"#0F172A\", margin=\"0.18,0.12\"];\n"
-              "  edge [fontname=\"Helvetica\", fontsize=11, color=\"#64748B\", fontcolor=\"#334155\", arrowsize=0.8];\n", file) == EOF)
+        fputs("\", labelloc=t, fontname=\"Helvetica\", fontsize=16, color=\"transparent\"];\n"
+              "  start [shape=point, label=\"\", width=0.12, color=\"#166534\"];\n"
+              "  start -> 0;\n", file) == EOF)
         return 0;
 #ifdef FSL_OUTPUT_TESTING
     /* Exercise cleanup of a partially written optional staging file. */
     if (getenv("FSL_TEST_FAIL_PRETTY_WRITE")) return 0;
 #endif
     for (i = 0; i < fsm->states.count; i++) {
+        int dead = regex_only && !states[i].can_accept;
         if (fprintf(file, "  %zu [label=\"State %zu", i, i) < 0 ||
-            !values(file, program, fsm->states.states[i].values, "\\n") ||
-            fputs(i == 0 ? "\", fillcolor=\"#DCFCE7\", color=\"#166534\"];\n" : "\"];\n", file) == EOF)
+            !values(file, program, fsm->states.states[i].values, "\\n")) return 0;
+        if (dead || states[i].accepting || states[i].absorbing) {
+            if (fputs("\\n[", file) == EOF ||
+                (dead && fputs("rejecting dead", file) == EOF) ||
+                (states[i].accepting && fputs("regex accepting", file) == EOF) ||
+                (states[i].absorbing && fputs(dead || states[i].accepting ? ", absorbing" : "absorbing", file) == EOF) ||
+                fputc(']', file) == EOF) return 0;
+        }
+        if (fputc('"', file) == EOF) return 0;
+        if (dead) {
+            if (fputs(", fillcolor=\"" COLOR_DEAD "\", color=\"#991B1B\", style=\"rounded,filled,dashed\"", file) == EOF) return 0;
+        } else if (states[i].accepting) {
+            if (fputs(", fillcolor=\"" COLOR_ACCEPTING "\", color=\"#6B21A8\", peripheries=2", file) == EOF) return 0;
+        } else if (i == 0 && fputs(", fillcolor=\"" COLOR_INITIAL "\", color=\"#166534\"", file) == EOF) return 0;
+        if (states[i].absorbing && fputs(", penwidth=2", file) == EOF) return 0;
+        if (fputs("];\n", file) == EOF)
             return 0;
     }
     for (i = 0; i < fsm->transition_count; i++) {
@@ -116,7 +258,8 @@ static int write_pretty(FILE *file, const SemanticProgram *program,
         }
         if (fputs("\"];\n", file) == EOF) return 0;
     }
-    return fputs("}\n", file) != EOF && !ferror(file);
+    return fputs("  }\n", file) != EOF && write_legend(file, program, fsm, states, regex_only) &&
+           fputs("}\n", file) != EOF && !ferror(file);
 }
 
 static int write_file(FILE *file, size_t kind, const SemanticProgram *program,

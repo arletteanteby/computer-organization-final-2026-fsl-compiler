@@ -1,0 +1,64 @@
+machine desert
+
+# A simplified, recurring model inspired by Bnei Yisrael's desert journey.
+# One condition describes the present, not the historical year or sequence.
+# h: hunger, w: thirst, m: manna, q: quail (provision in Exodus 16)
+# g: Golden Calf, s: spies, k: Korach, p: punishment, r: repentance
+# i: Moshe's intercession, d: divine forgiveness, l: second Luchot
+# f: renewed faith. Unchanged conditions are intentional self-loops.
+const FAITHFUL = 0
+const COMPLAINING = 1
+const SINNING = 2
+const PUNISHED = 3
+const REPENTING = 4
+const FORGIVEN = 5
+
+reg condition : 0..5 = FAITHFUL
+
+# Hunger and thirst can prompt complaints, including after forgiveness.
+on h { if condition == FAITHFUL || condition == FORGIVEN { condition = COMPLAINING } }
+on w { if condition == FAITHFUL || condition == FORGIVEN { condition = COMPLAINING } }
+
+# Provision restores faith from complaint or forgiveness; other cases stay put.
+on m { if condition == COMPLAINING || condition == FORGIVEN { condition = FAITHFUL } }
+on q { if condition == COMPLAINING || condition == FORGIVEN { condition = FAITHFUL } }
+
+# These events represent transgression, not a complete historical account.
+on g { if condition != PUNISHED { condition = SINNING } }
+on s { if condition != PUNISHED { condition = SINNING } }
+on k { if condition != PUNISHED { condition = SINNING } }
+
+# Forgiveness does not necessarily erase consequences: after the spies,
+# the wandering decree follows forgiveness in this simplified model.
+on p {
+    if condition == SINNING || condition == FORGIVEN {
+        condition = PUNISHED
+    }
+}
+on r {
+    if condition == COMPLAINING || condition == SINNING || condition == PUNISHED {
+        condition = REPENTING
+    }
+}
+# In this abstraction intercession opens a path toward repentance.
+on i { if condition == SINNING || condition == PUNISHED { condition = REPENTING } }
+on d { if condition == REPENTING { condition = FORGIVEN } }
+on l { if condition == FORGIVEN { condition = FAITHFUL } }
+on f {
+    if condition == COMPLAINING || condition == REPENTING || condition == FORGIVEN {
+        condition = FAITHFUL
+    }
+}
+
+# Complaints about hunger, followed by Slav and Man
+run "hqm"
+
+    # Golden Calf, punishment, repentance,
+    # forgiveness and the second Luchot
+    "gprdl"
+
+    # Sin of the spies, intercession,
+    # forgiveness and consequences
+    "sidp"
+
+assert final condition == PUNISHED

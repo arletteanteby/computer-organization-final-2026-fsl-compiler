@@ -2,18 +2,29 @@ machine desert
 
 # A simplified, recurring model inspired by Bnei Yisrael's desert journey.
 # One condition describes the present, not the historical year or sequence.
-# h: hunger, w: thirst, m: manna, q: quail (provision in Exodus 16)
-# g: Golden Calf, s: spies, k: Korach, p: punishment, r: repentance
-# i: Moshe's intercession, d: divine forgiveness, l: second Luchot
-# f: renewed faith. Unchanged conditions are intentional self-loops.
-const FAITHFUL = 0
-const COMPLAINING = 1
-const SINNING = 2
-const PUNISHED = 3
-const REPENTING = 4
-const FORGIVEN = 5
+# Provision in Exodus 16; unchanged conditions are intentional self-loops.
+# @input h Hunger
+# @input w Thirst
+# @input m Manna
+# @input q Quail (Slav)
+# @input g Golden Calf
+# @input s Sin of the spies
+# @input k Korach's rebellion
+# @input p Punishment
+# @input r Repentance
+# @input i Moshe's intercession
+# @input d Divine forgiveness
+# @input l Second Luchot
+# @input f Renewed faith
 
-reg condition : 0..5 = FAITHFUL
+reg condition : {
+    FAITHFUL,
+    COMPLAINING,
+    SINNING,
+    PUNISHED,
+    REPENTING,
+    FORGIVEN
+} = FAITHFUL
 
 # Hunger and thirst can prompt complaints, including after forgiveness.
 on h { if condition == FAITHFUL || condition == FORGIVEN { condition = COMPLAINING } }

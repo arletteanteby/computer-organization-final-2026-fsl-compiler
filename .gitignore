@@ -3,3 +3,8 @@
 /fslc.dSYM/
 /reference/
 .DS_Store
+/examples/*.fsm
+/examples/*.inputs
+/examples/*.map
+/examples/*.dot
+/examples/*.svg

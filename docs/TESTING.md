@@ -115,8 +115,30 @@ and a failed restoration can retain a named backup.
 
 Parser and semantic unit tests cover enum lists, source locations, contextual
 resolution, distinct domains, collisions, incompatible types and evaluation.
-`tests/integration/enums.sh` builds temporary enum versions of Desert and
-Ma'asrot, compares their simulator inputs and transition files byte for byte
-with the originals, translates their symbolic maps for comparison, checks DOT
-labels, flags and simulator final states, and checks output preservation on
-failure. The official examples remain integer-based.
+`tests/integration/enums.sh` compares the official enum-based Desert and
+Ma'asrot examples against independent integer fixtures in
+`tests/fixtures/integer-examples/`. It compares simulator inputs and transitions
+byte for byte, translates symbolic maps to ordinals, and checks DOT labels,
+flags, simulator results and output preservation on failure.
+
+`tests/unit/test_visual.c` checks reverse reachability on a synthetic graph with
+a multistate rejecting cycle, accepting and rejecting absorbing states, partial
+self-loops, and an empty alphabet. `tests/integration/pretty.sh` verifies visible
+classifications on Shofar, Ma'asrot, mixed-register and accepting-initial
+machines, and continues to expand grouped labels against all FSM transitions.
+Locally, `make check`, `make test-sanitize` and `make -C ../fsm test` passed;
+the last reported 23 passing simulator tests. The examples, enum comparison and
+pretty integration scripts also passed with the ASan/UBSan compiler build.
+Graphviz 16.1.2 rendered before-and-after SVGs for all three examples and
+minimized Shofar. Ma'asrot's long chain remains very wide in the pretty layout.
+
+## Input legends
+
+`tests/unit/test_lexer.c` checks source-slice locations, annotation order,
+duplicates, malformed comments and text inside a regex token.
+`tests/integration/legend.sh` compares all four required outputs for annotated
+and unannotated programs; checks partial, unused, malformed and duplicate
+annotations, ordering, all 26 letters, empty alphabets and relevant style keys;
+renders punctuation and markup-like descriptions when Graphviz is available;
+and injects a legend-staging failure to verify rollback. Existing pretty tests
+still expand grouped edges and compare every actual transition.

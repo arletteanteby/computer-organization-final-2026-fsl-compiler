@@ -48,9 +48,9 @@ variant() {
 
 cp examples/desert.fsl examples/shofar.fsl examples/maasrot.fsl "$tmp/"
 "$FSLC_BIN" "$tmp/desert.fsl"
-verify desert 6 78 'condition=3'
+verify desert 6 78 'condition=PUNISHED'
 grep -Fx 'after 12 steps, state machine finished successfully at state 4' "$tmp/simulator" >/dev/null
-grep -Fx '4 condition=3' "$tmp/desert.map" >/dev/null
+grep -Fx '4 condition=PUNISHED' "$tmp/desert.map" >/dev/null
 test "$(tr -d '\n' < "$tmp/desert.inputs")" = 'hqmgprdlsidp'
 # Check all 78 transitions against the approved event table. Columns are
 # the resulting conditions from states 0 (faithful) through 5 (forgiven).
@@ -70,23 +70,24 @@ l 0 1 2 3 4 0
 f 0 0 2 3 0 0
 TABLE
 awk '
-    FILENAME == ARGV[1] { split($2, a, "="); condition[$1]=a[2]; next }
+    BEGIN { ordinal["FAITHFUL"]=0; ordinal["COMPLAINING"]=1; ordinal["SINNING"]=2; ordinal["PUNISHED"]=3; ordinal["REPENTING"]=4; ordinal["FORGIVEN"]=5 }
+    FILENAME == ARGV[1] { split($2, a, "="); if (!(a[2] in ordinal)) exit 1; condition[$1]=ordinal[a[2]]; next }
     FILENAME == ARGV[2] { for (i=0; i<6; i++) expected[$1,i]=$(i+2); next }
     { split($0, a, /[:>]/); key=a[2] SUBSEP condition[a[1]];
       if (!(key in expected) || condition[a[3]] != expected[key]) exit 1; count++ }
     END { if (count != 78) exit 1 }
 ' "$tmp/desert.map" "$tmp/desert-table" "$tmp/desert.fsm"
 variant desert '"hgprdh"' 'condition == COMPLAINING'
-verify desert 6 78 'condition=1'
+verify desert 6 78 'condition=COMPLAINING'
 variant desert '"grdg"' 'condition == SINNING'
-verify desert 6 78 'condition=2'
+verify desert 6 78 'condition=SINNING'
 variant desert '"mmqq"' 'condition == FAITHFUL'
-verify desert 6 78 'condition=0'
+verify desert 6 78 'condition=FAITHFUL'
 # Forgiveness can precede consequences: first reach FORGIVEN, then PUNISHED.
 variant desert '"grd"' 'condition == FORGIVEN'
-verify desert 6 78 'condition=5'
+verify desert 6 78 'condition=FORGIVEN'
 variant desert '"grdp"' 'condition == PUNISHED'
-verify desert 6 78 'condition=3'
+verify desert 6 78 'condition=PUNISHED'
 
 "$FSLC_BIN" "$tmp/shofar.fsl"
 verify shofar 9 27 'complete=true'
@@ -140,26 +141,26 @@ fi
 grep -F 'final assertion is false' "$tmp/error" >/dev/null
 
 "$FSLC_BIN" "$tmp/maasrot.fsl"
-verify maasrot 25 100 'year=6 step=4 grain=3969 kohen=149 levi=441 sheni=1764 ani=882'
-grep -Fx '24 year=6 step=4 grain=3969 kohen=149 levi=441 sheni=1764 ani=882' "$tmp/maasrot.map" >/dev/null
+verify maasrot 25 100 'year=6 step=FINISHED grain=3969 kohen=149 levi=441 sheni=1764 ani=882'
+grep -Fx '24 year=6 step=FINISHED grain=3969 kohen=149 levi=441 sheni=1764 ani=882' "$tmp/maasrot.map" >/dev/null
 test "$(tr -d '\n' < "$tmp/maasrot.inputs")" = 'trlmtrlmtrlmtrlmtrlmtrlm'
 # At every reachable state, all inputs other than the next required action
 # must be self-loops, including every input after the sixth year is finished.
 awk '
     FILENAME == ARGV[1] { split($3,a,"="); step[$1]=a[2]; next }
-    { split($0,a,/[:>]/); expected=(step[a[1]]==0 ? "t" : step[a[1]]==1 ? "r" : step[a[1]]==2 ? "l" : step[a[1]]==3 ? "m" : "");
+    { split($0,a,/[:>]/); expected=(step[a[1]]=="BEFORE_TERUMAH" ? "t" : step[a[1]]=="BEFORE_RISHON" ? "r" : step[a[1]]=="BEFORE_LEVI_TERUMAH" ? "l" : step[a[1]]=="BEFORE_SECOND_TITHE" ? "m" : "");
       if (a[2] != expected && a[1] != a[3]) exit 1;
       if (a[2] == expected && a[1] == a[3]) exit 1; count++ }
     END { if (count != 100) exit 1 }
 ' "$tmp/maasrot.map" "$tmp/maasrot.fsm"
 variant maasrot '"rml"' 'year == 1 && step == BEFORE_TERUMAH && grain == HARVEST'
-verify maasrot 25 100 'year=1 step=0 grain=5000 kohen=0 levi=0 sheni=0 ani=0'
+verify maasrot 25 100 'year=1 step=BEFORE_TERUMAH grain=5000 kohen=0 levi=0 sheni=0 ani=0'
 variant maasrot '"trl"' 'step == BEFORE_SECOND_TITHE && grain == 4410 && kohen == 149 && levi == 441'
-verify maasrot 25 100 'year=1 step=3 grain=4410 kohen=149 levi=441 sheni=0 ani=0'
+verify maasrot 25 100 'year=1 step=BEFORE_SECOND_TITHE grain=4410 kohen=149 levi=441 sheni=0 ani=0'
 variant maasrot 'repeat 3 { "trlm" }' 'year == 4 && ani == 441 && sheni == 882'
-verify maasrot 25 100 'year=4 step=0 grain=5000 kohen=0 levi=0 sheni=882 ani=441'
+verify maasrot 25 100 'year=4 step=BEFORE_TERUMAH grain=5000 kohen=0 levi=0 sheni=882 ani=441'
 variant maasrot 'repeat 7 { "trlm" }' 'step == FINISHED && grain == 3969 && ani == 882 && sheni == 1764'
-verify maasrot 25 100 'year=6 step=4 grain=3969 kohen=149 levi=441 sheni=1764 ani=882'
+verify maasrot 25 100 'year=6 step=FINISHED grain=3969 kohen=149 levi=441 sheni=1764 ani=882'
 
 # Programs without matchers remain byte-identical in optimized mode.
 for name in desert maasrot; do

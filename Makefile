@@ -87,10 +87,19 @@ build/sanitize/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) tests/unit/test_fsm.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+build/test/test_visual: tests/unit/test_visual.c src/output.c $(COMPILER_HEADERS)
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude tests/unit/test_visual.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_visual: tests/unit/test_visual.c src/output.c $(COMPILER_HEADERS)
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/unit/test_visual.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
+test: build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_visual
 	@./build/sanitize/test_regex
 	@./build/sanitize/test_lexer
 	@./build/sanitize/test_parser
@@ -105,6 +114,7 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/minimization.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/examples.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/pretty.sh
+	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/legend.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/enums.sh
 
 check: test simulator-check

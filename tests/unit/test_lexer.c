@@ -155,9 +155,25 @@ static void errors(void)
 
 }
 
+static void input_annotations(void)
+{
+    const char *source = "# @input b First & <second>\n# @input a Alpha\n"
+        "# @input b Ignored duplicate\n# @input c   \n# @input ZZ malformed\n"
+        "match x /# @input z not a comment/\n# @input d Quail (Slav)\n";
+    TokenList tokens; LexError error; Token b;
+    CHECK(lex_source(source, strlen(source), &tokens, &error));
+    CHECK(tokens.inputs.count == 3 && tokens.inputs.order[0] == 1 &&
+          tokens.inputs.order[1] == 0 && tokens.inputs.order[2] == 3);
+    b = tokens.inputs.descriptions[1];
+    CHECK(b.line == 1 && b.column == 12 && b.length == strlen("First & <second>"));
+    CHECK(memcmp(source + b.offset, "First & <second>", b.length) == 0);
+    CHECK(tokens.inputs.descriptions[2].length == 0 && tokens.inputs.descriptions[25].length == 0);
+    token_list_free(&tokens);
+}
+
 int main(void)
 {
-    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); arithmetic_tokens(); errors();
+    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); arithmetic_tokens(); errors(); input_annotations();
     if (failures) { fprintf(stderr, "%d lexer test group(s) failed\n", failures); return 1; }
     puts("PASS: lexer unit tests");
     return 0;

@@ -21,7 +21,8 @@ check_graph() {
         if (key in required) exit 1; required[key]=1; expected++; next
       }
       /^  [0-9]+ \[label=/ {
-        id=$1; if (!(id in nodes) || id in visited || index($0,"label=\"" nodes[id] "\"")==0) exit 1;
+        id=$1; if (!(id in nodes) || id in visited ||
+          (index($0,"label=\"" nodes[id] "\"")==0 && index($0,"label=\"" nodes[id] "\\n[")==0)) exit 1;
         visited[id]=1; next
       }
       /^  [0-9]+ -> [0-9]+ \[label=/ {
@@ -79,6 +80,15 @@ check_case desert default
 check_case shofar default
 check_case shofar minimized
 check_case maasrot default
+# Regex acceptance is only meaningful for the single-match-register case.
+grep -E '^  1 \[.*rejecting dead, absorbing' "$tmp/shofar-minimized/shofar.pretty.dot" >/dev/null
+grep -E '^  5 \[.*regex accepting' "$tmp/shofar-minimized/shofar.pretty.dot" >/dev/null
+grep -E '^  2 \[label="State 2\\ncomplete=false"\];$' "$tmp/shofar-minimized/shofar.pretty.dot" >/dev/null
+grep -E '^  24 \[.*step=FINISHED.*\[absorbing\]' "$tmp/maasrot-default/maasrot.pretty.dot" >/dev/null
+if grep -E 'rejecting dead|regex accepting' "$tmp/desert-default/desert.pretty.dot" "$tmp/maasrot-default/maasrot.pretty.dot" >/dev/null; then
+    echo 'ordinary registers must not imply regex acceptance' >&2; exit 1
+fi
+grep -Fx '  start -> 0;' "$tmp/shofar-minimized/shofar.pretty.dot" >/dev/null
 # Verify sorted grouped edges, including a self-loop and distinct destinations.
 grep -Fx '  0 -> 0 [label="d, f, i, l, m, p, q, r"];' "$tmp/desert-default/desert.pretty.dot" >/dev/null
 grep -Fx '  0 -> 1 [label="g, k, s"];' "$tmp/desert-default/desert.pretty.dot" >/dev/null
@@ -90,7 +100,33 @@ machine empty
 FSL
 "$FSLC_BIN" --pretty "$tmp/empty.fsl"
 check_graph "$tmp/empty"
-test "$(grep -c ' -> ' "$tmp/empty.pretty.dot" || true)" -eq 0
+test "$(grep -c '^  [0-9][0-9]* -> ' "$tmp/empty.pretty.dot" || true)" -eq 0
+if grep -F 'absorbing' "$tmp/empty.pretty.dot" >/dev/null; then
+    echo 'empty alphabet must not imply absorbing' >&2; exit 1
+fi
+
+# The initial regex state can simultaneously be accepting and absorbing.
+cat > "$tmp/all.fsl" <<'FSL'
+machine all
+match seen /a*/
+run ""
+FSL
+"$FSLC_BIN" --pretty --minimize "$tmp/all.fsl" > "$tmp/out" 2> "$tmp/error"
+grep -E '^  0 \[.*regex accepting, absorbing' "$tmp/all.pretty.dot" >/dev/null
+grep -Fx '  start -> 0;' "$tmp/all.pretty.dot" >/dev/null
+
+# A Boolean or a match register mixed with ordinary registers is not a
+# global acceptance condition.
+cat > "$tmp/mixed.fsl" <<'FSL'
+machine mixed
+reg flag : bool = true
+match seen /a/
+run "a"
+FSL
+"$FSLC_BIN" --pretty "$tmp/mixed.fsl"
+if grep -E 'regex accepting|rejecting dead' "$tmp/mixed.pretty.dot" >/dev/null; then
+    echo 'mixed registers must not imply global acceptance' >&2; exit 1
+fi
 
 auto_usage() {
     if "$FSLC_BIN" "$@" > "$tmp/out" 2> "$tmp/error"; then echo 'expected CLI error' >&2; exit 1; fi

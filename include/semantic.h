@@ -23,6 +23,7 @@ typedef struct {
     Register *registers;
     size_t count;
     const char *source; /* Borrowed; kept alive with the AST. */
+    InputAnnotations inputs; /* Source slices copied from lexer; source is borrowed. */
     const AstNode *handlers[26]; /* Borrowed from the AST. */
     size_t matcher_count;
 } SemanticProgram;

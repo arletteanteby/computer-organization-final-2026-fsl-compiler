@@ -256,9 +256,38 @@ is a distinct file.
 are validated. The pretty writer reads the existing FSM and register values; it
 does not change state generation, state IDs, transitions, or run behavior.
 `--pretty` and `--minimize` can be combined in either order. The optional DOT
-file uses left-to-right layout, rounded labeled nodes, a machine title and a
-green initial state. Boolean match values are displayed normally; they do not
-mark combined FSM states as accepting. No execution path is highlighted.
+file uses left-to-right layout, rounded labeled nodes, a machine title and an
+incoming start arrow. Enum labels use the existing per-register symbolic
+metadata; integer registers remain numeric. No execution path is highlighted.
+
+A state is absorbing if the alphabet is nonempty and all its transitions return
+to itself. The writer initializes flags from the alphabet and clears a flag
+for each transition to a different state. With an empty alphabet no state is
+classified absorbing. This property does not imply failure: the Ma'asrot final
+configuration is absorbing.
+
+Only when there is exactly one register and it is a match register does its
+Boolean value define regex acceptance. Starting from accepting states, the
+writer repeatedly scans transitions backwards, marking their predecessors until
+no further states can be marked. Unmarked states are rejecting dead states,
+including nonabsorbing cycles. A nonaccepting state that can reach acceptance
+is an incomplete prefix, not dead. This classification is not an assertion
+result or a statement about a particular run. Mixed and ordinary-register
+machines have no invented global acceptance condition.
+
+State 0 has a start arrow; green indicates an otherwise ordinary initial state.
+Regex accepting states have a purple fill and double border; rejecting dead
+states have a red fill and dashed border. Absorbing states have a heavier border.
+Each special category is also written in the node label, including combinations
+such as accepting and absorbing, so color is not the sole indicator.
+
+For S reachable states and T transitions, absorbing detection takes O(S+T+26)
+time. Reverse reachability takes O(S·T+S) worst-case time with repeated scans,
+including rejecting cycles; the bounded temporary classification array takes
+O(S) conceptual space, implemented on the stack for at most
+`FSM_MAX_TRANSITIONS + 1` states. A nonempty alphabet requires at least one
+transition per state, and an empty alphabet has only the initial state. The
+writer owns this temporary storage and allocates no classifier memory.
 
 The writer keeps a fixed-size stack array of at most 100 groups, each containing
 a source ID, destination ID, and 26 letter flags. It scans the transitions and
@@ -269,6 +298,35 @@ to be freed. With `T` transitions and `G≤T` groups, grouping takes O(T²) time
 emitting letters takes O(26G), plus node/register formatting. The fixed array
 uses O(26K) stack space and initialization time, where `K=100` is
 `FSM_MAX_TRANSITIONS`.
+
+### Input annotations and legend
+
+When the lexer encounters a real comment, it recognizes optional
+`# @input <lowercase-letter> <description>` metadata. It records the first
+valid description per letter in a 26-entry direct table, with an order array
+for display. Malformed and duplicate comments do not fail compilation. The
+lexer stores source offsets, lengths and locations rather than allocating
+strings. `main.c` copies that metadata into `SemanticProgram` before using
+it; both borrow the source, which remains alive through output. The same
+metadata can be reused by a future trace without changing FSM generation.
+
+The pretty writer filters entries against the generated alphabet and emits
+only annotated, used letters. It places a length-aware, escaped HTML-like
+Graphviz table in the graph label below the machine; the title is in a
+transparent enclosing subgraph above it. The table is not a state or a
+transition. The State Key includes only categories present, using the same
+fill colors as state nodes and text describing the start arrow and borders.
+It is emitted even when there are no input descriptions. Description text
+escapes HTML metacharacters and quotes; each backslash is doubled before
+Graphviz applies its escape substitutions, preserving literal sequences such
+as `\G`. Long text wraps, and
+unprintable control bytes are displayed as spaces.
+
+For source length N and total emitted description length D, comment scanning
+is O(N) time; metadata uses O(26) fixed space and requires no separate
+allocation. Filtering and layout inspect at most 26 entries and writing costs
+O(D). Existing output staging, write-error propagation and rollback apply to
+the table as part of the optional file.
 
 The optional destination is staged, reserved/backed up, installed and rolled
 back with the required four files. A pretty-output error propagates through

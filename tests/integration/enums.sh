@@ -8,18 +8,9 @@ case "$simulator" in /*) ;; *) simulator="$(pwd)/$simulator" ;; esac
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/fsl-enums.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 mkdir "$tmp/original" "$tmp/enum"
-cp examples/desert.fsl examples/maasrot.fsl "$tmp/original/"
-awk '
- /^const (FAITHFUL|COMPLAINING|SINNING|PUNISHED|REPENTING|FORGIVEN) = / { next }
- /^reg condition :/ { print "reg condition : {FAITHFUL, COMPLAINING, SINNING, PUNISHED, REPENTING, FORGIVEN} = FAITHFUL"; next }
- { print }
-' examples/desert.fsl > "$tmp/enum/desert.fsl"
-awk '
- /^const (BEFORE_TERUMAH|BEFORE_RISHON|BEFORE_LEVI_TERUMAH|BEFORE_SECOND_TITHE|FINISHED) = / { next }
- /^reg step :/ { print "reg step : {BEFORE_TERUMAH, BEFORE_RISHON, BEFORE_LEVI_TERUMAH, BEFORE_SECOND_TITHE, FINISHED} = BEFORE_TERUMAH"; next }
- /step\+\+/ { n++; if (n == 1) sub(/step\+\+/, "step = BEFORE_RISHON"); else if (n == 2) sub(/step\+\+/, "step = BEFORE_LEVI_TERUMAH"); else if (n == 3) sub(/step\+\+/, "step = BEFORE_SECOND_TITHE"); else sub(/step\+\+/, "step = FINISHED") }
- { print }
-' examples/maasrot.fsl > "$tmp/enum/maasrot.fsl"
+# Keep independent integer fixtures so the comparison cannot become a self-copy.
+cp tests/fixtures/integer-examples/desert.fsl tests/fixtures/integer-examples/maasrot.fsl "$tmp/original/"
+cp examples/desert.fsl examples/maasrot.fsl "$tmp/enum/"
 for machine in desert maasrot; do
     "$compiler" --pretty "$tmp/original/$machine.fsl"
     "$compiler" --pretty "$tmp/enum/$machine.fsl"

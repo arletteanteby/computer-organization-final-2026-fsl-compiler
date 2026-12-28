@@ -21,9 +21,18 @@ typedef struct {
     size_t offset, length, line, column;
 } Token;
 
+/* Borrowed source slices, in first-valid annotation order. A zero length
+ * denotes an absent description; no description strings are allocated. */
+typedef struct {
+    Token descriptions[26];
+    unsigned char order[26];
+    size_t count;
+} InputAnnotations;
+
 typedef struct {
     Token *items;
     size_t count, capacity;
+    InputAnnotations inputs;
 } TokenList;
 
 typedef struct {

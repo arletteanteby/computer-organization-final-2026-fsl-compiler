@@ -134,6 +134,23 @@ register or assignment target to provide its domain; `RED == GREEN` alone is
 invalid. The compiler stores ordinals internally and prints symbolic values in
 `.map`, `.dot` and `.pretty.dot`; `.fsm` and `.inputs` remain unchanged.
 
+### Input descriptions in pretty diagrams
+
+Optional comments give input letters human-readable names:
+
+```fsl
+# @input h Hunger
+# @input q Quail (Slav)
+```
+
+With `--pretty`, descriptions for letters in the actual alphabet appear in an
+Input Legend below the graph, in declaration order. Unannotated and unused
+letters are omitted. The first valid annotation for a letter wins; malformed
+annotations and later duplicates remain ordinary comments and do not cause an
+error. Descriptions can contain spaces and punctuation. A State Key explains
+only the styles present in that machine. These comments do not alter the FSM
+or any of the four required files.
+
 ## Original example machines
 
 The three programs use a biblical or Jewish theme. Their rules are simplified
@@ -142,9 +159,9 @@ rulings. Counts below are for default compilation.
 
 | Example and inspiration | Alphabet | Registers and demonstration | Features and size |
 |---|---|---|---|
-| [Desert](examples/desert.fsl): Bnei Yisrael's wilderness journey | `h` hunger, `w` thirst, `m` manna, `q` quail, `g` Golden Calf, `s` spies, `k` Korach, `p` punishment, `r` repentance, `i` intercession, `d` forgiveness, `l` second Luchot, `f` renewed faith | `condition` represents six recurring behavioral conditions. The run follows provision, the Golden Calf, and the spies; after forgiveness, the final punishment leads to `PUNISHED`. | Named constants, conditions, cycles and self-loops. **6 states, 78 transitions**. |
+| [Desert](examples/desert.fsl): Bnei Yisrael's wilderness journey | `h` hunger, `w` thirst, `m` manna, `q` quail, `g` Golden Calf, `s` spies, `k` Korach, `p` punishment, `r` repentance, `i` intercession, `d` forgiveness, `l` second Luchot, `f` renewed faith | `condition` represents six recurring behavioral conditions. The run follows provision, the Golden Calf, and the spies; after forgiveness, the final punishment leads to `PUNISHED`. | Enum conditions, cycles and self-loops. **6 states, 78 transitions**. |
 | [Shofar](examples/shofar.fsl): shofar combinations | `t` tekiah, `s` shevarim, `r` teruah | `complete` matches one or more `tsrt`, `tst`, or `trt` combinations. The run contains 30 individual sounds. | Regex alternation and repetition, hidden matcher states and optional minimization. **9 states, 27 transitions**. |
-| [Ma'asrot](examples/maasrot.fsl): six harvest years before Shemitah | `t` terumah, `r` ma'aser rishon, `l` the Levi's terumah, `m` second tithe | `year` and `step` track progress; `grain`, `kohen` and `levi` track current-year values; `sheni` and `ani` accumulate second tithes. The run processes six 5,000-unit harvests. | Arithmetic, constants, update shorthand and ordered assignments. **25 reachable states, 100 transitions**. |
+| [Ma'asrot](examples/maasrot.fsl): six harvest years before Shemitah | `t` terumah, `r` ma'aser rishon, `l` the Levi's terumah, `m` second tithe | `year` and `step` track progress; `grain`, `kohen` and `levi` track current-year values; `sheni` and `ani` accumulate second tithes. The run processes six 5,000-unit harvests. | Enum steps, the `HARVEST` constant, arithmetic, update shorthand and ordered assignments. **25 reachable states, 100 transitions**. |
 
 For shofar, `--minimize` reduces the internal matcher from 9 states to 6. Its
 DFA table covers all 26 lowercase letters, so it has 234 entries by default and
@@ -158,17 +175,25 @@ bounds. Its sequential assignments calculate the Kohen's 149 units, Levi's
 With Graphviz 16.1.2, `--pretty` grouped displayed edges as follows. These
 counts describe the diagram, not a reduction in underlying FSM transitions.
 
-| Example | States | Original edges | Grouped edges | Reduction | Original SVG (pt) | Pretty SVG (pt) |
-|---|---:|---:|---:|---:|---:|---:|
-| Desert | 6 | 78 | 21 | 73.1% | 1025 × 508 | 905 × 693 |
-| Shofar | 9 | 27 | 19 | 29.6% | 753 × 660 | 1090 × 738 |
-| Shofar with `--minimize` | 6 | 18 | 13 | 27.8% | 418 × 618 | 1081 × 431 |
-| Ma'asrot | 25 | 100 | 49 | 51.0% | 216 × 6218 | 4066 × 242 |
+| Example | States | Original edges | Grouped edges | Reduction | Pretty SVG (pt) |
+|---|---:|---:|---:|---:|---:|
+| Desert | 6 | 78 | 21 | 73.1% | 1293 × 795 |
+| Shofar | 9 | 27 | 19 | 29.6% | 1305 × 760 |
+| Shofar with `--minimize` | 6 | 18 | 13 | 27.8% | 1278 × 595 |
+| Ma'asrot | 25 | 100 | 49 | 51.0% | 6575 × 384 |
 
 Dimensions depend on Graphviz, fonts and layout. Grouping makes repeated loops
 and labels easier to distinguish, though dense graphs can still contain crossing
 edges. The left-to-right layout makes Ma'asrot's long chain wide; zoom or scroll
 to inspect it. Grouping and DFA minimization are separate operations.
+
+A start arrow identifies state 0. States with a nonempty alphabet whose
+transitions all return to themselves are labeled **absorbing**. For a machine
+with exactly one match register, double-bordered purple nodes mark regex
+acceptance; dashed red nodes marked **rejecting dead** cannot reach acceptance.
+A dead state may be part of a cycle and need not be absorbing. These labels are
+not final-assertion results. No regex acceptance is inferred for machines with
+other registers; Ma'asrot's absorbing `FINISHED` state is not a failure.
 
 ## Testing
 

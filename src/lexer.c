@@ -30,6 +30,37 @@ static int letter(char c)
 
 static int digit(char c) { return c >= '0' && c <= '9'; }
 
+static int horizontal_space(char c)
+{
+    return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f';
+}
+
+/* Called only where the lexer has already identified an actual comment.
+ * Malformed comments and later duplicates remain ordinary comments. */
+static void record_input_comment(Lexer *lexer)
+{
+    size_t start = lexer->pos, p = start + 1, end, description, index;
+    const char *s = lexer->source;
+    InputAnnotations *inputs = &lexer->tokens->inputs;
+    while (p < lexer->length && horizontal_space(s[p])) p++;
+    if (lexer->length - p < 6 || memcmp(s + p, "@input", 6) != 0) return;
+    p += 6;
+    if (p >= lexer->length || !horizontal_space(s[p])) return;
+    while (p < lexer->length && horizontal_space(s[p])) p++;
+    if (p >= lexer->length || s[p] < 'a' || s[p] > 'z') return;
+    index = (size_t)(s[p++] - 'a');
+    if (p >= lexer->length || !horizontal_space(s[p])) return;
+    while (p < lexer->length && horizontal_space(s[p])) p++;
+    description = p;
+    while (p < lexer->length && s[p] != '\n') p++;
+    end = p;
+    while (end > description && horizontal_space(s[end - 1])) end--;
+    if (end == description || inputs->descriptions[index].length) return;
+    inputs->descriptions[index] = (Token){TOK_IDENTIFIER, description, end - description,
+                                           lexer->line, lexer->column + description - start};
+    inputs->order[inputs->count++] = (unsigned char)index;
+}
+
 static void advance(Lexer *lexer)
 {
     char c = lexer->source[lexer->pos++];
@@ -172,12 +203,14 @@ int lex_source(const char *source, size_t length, TokenList *tokens, LexError *e
     Lexer lexer = {source, length, 0, 1, 1, tokens, error, 0};
     Token end;
     tokens->items = NULL; tokens->count = tokens->capacity = 0;
+    memset(&tokens->inputs, 0, sizeof(tokens->inputs));
     error->message = NULL; error->offset = 0; error->line = error->column = 1;
     while (lexer.pos < length) {
         char c = source[lexer.pos];
         if (c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f') {
             advance(&lexer);
         } else if (c == '#') {
+            record_input_comment(&lexer);
             while (lexer.pos < length && source[lexer.pos] != '\n') advance(&lexer);
         } else if (!scan_one(&lexer)) {
             /* No partial token list escapes on error. */

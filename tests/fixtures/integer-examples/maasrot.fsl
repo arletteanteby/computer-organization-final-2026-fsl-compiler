@@ -1,0 +1,73 @@
+machine maasrot
+
+# A simplified grain-allocation model for six years before Shemitah.
+# Each harvest starts at 5000 whole units; this is a teaching model, not
+# practical halachic guidance. All percentages divide evenly for this harvest.
+# Inputs: t = terumah gedolah, r = ma'aser rishon, l = Levi's terumah,
+# m = ma'aser sheni or ani. Out-of-order actions leave the state unchanged.
+const HARVEST = 5000
+const BEFORE_TERUMAH = 0
+const BEFORE_RISHON = 1
+const BEFORE_LEVI_TERUMAH = 2
+const BEFORE_SECOND_TITHE = 3
+const FINISHED = 4
+
+# year and step track the stage; grain is the farmer's unrestricted grain.
+# kohen and levi record the current year's portions; sheni and ani accumulate
+# the second tithes across the six years.
+reg year : 1..6 = 1
+reg step : 0..4 = BEFORE_TERUMAH
+reg grain : 0..5000 = HARVEST
+reg kohen : 0..500 = 0
+reg levi : 0..500 = 0
+reg sheni : 0..2000 = 0
+reg ani : 0..1000 = 0
+
+on t {
+    if step == BEFORE_TERUMAH {
+        kohen = grain * 2 / 100
+        grain -= kohen
+        step++
+    }
+}
+on r {
+    if step == BEFORE_RISHON {
+        levi = grain / 10
+        grain -= levi
+        step++
+    }
+}
+on l {
+    if step == BEFORE_LEVI_TERUMAH {
+        kohen += levi / 10
+        levi -= levi / 10
+        step++
+    }
+}
+on m {
+    if step == BEFORE_SECOND_TITHE {
+        if year % 3 == 0 {
+            ani += grain / 10
+        } else {
+            sheni += grain / 10
+        }
+        grain -= grain / 10
+        # Assignments run in order. Only years 1-5 reset for the next harvest.
+        if year < 6 {
+            year++
+            grain = HARVEST
+            kohen = 0
+            levi = 0
+            step = BEFORE_TERUMAH
+        } else {
+            step++
+        }
+    }
+}
+
+# Each year ends with 149 for the Kohen, 441 for the Levi, 441 for the
+# second tithe, and 3969 unrestricted units. The final two registers accumulate.
+run repeat 6 { "trlm" }
+assert final step == FINISHED && grain == 3969
+assert final kohen == 149 && levi == 441
+assert final ani == 882 && sheni == 1764
