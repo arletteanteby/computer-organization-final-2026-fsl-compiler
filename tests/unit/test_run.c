@@ -88,6 +88,9 @@ static void observer_events(void)
         CHECK(!execute_observed(ok, &run, &error, observe, &seen));
         CHECK(error.kind == RUN_ERROR_OBSERVER && run.inputs == NULL && run.length == 0);
     }
+    memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_VERIFICATION;
+    CHECK(!execute_observed("machine m\nrun \"a\"\nverify reachable true\n", &run, &error, observe, &seen));
+    CHECK(error.kind == RUN_ERROR_OBSERVER && error.line == 3 && error.column == 1 && run.inputs == NULL && run.length == 0);
     /* A failed observer must not replace the assertion's existing diagnostic. */
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_ASSERTION;
     CHECK(!execute_observed("machine m\nrun \"a\"\nassert final false\n", &run, &error, observe, &seen));
@@ -99,6 +102,12 @@ static void observer_events(void)
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_ASSERTION;
     CHECK(!execute_observed("machine m\nreg x : 0..5 = 0\nrun \"a\"\nassert final 10 / x == 2\n", &run, &error, observe, &seen));
     CHECK(error.kind == RUN_ERROR_EVALUATION && error.line == 4 && seen.evaluations == 1);
+    memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_VERIFICATION;
+    CHECK(!execute_observed("machine m\nverify always false\n", &run, &error, observe, &seen));
+    CHECK(error.kind == RUN_ERROR_ASSERTION && error.has_counterexample && error.counterexample_state == 0);
+    memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_VERIFICATION;
+    CHECK(!execute_observed("machine m\nreg x : 0..1 = 0\non a { x = 1 }\nverify reachable x == 0 || 1 / (x - 1) > 0\n", &run, &error, observe, &seen));
+    CHECK(error.kind == RUN_ERROR_EVALUATION && strcmp(error.message, "division by zero") == 0);
 }
 
 static void missing_transition(void)

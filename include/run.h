@@ -12,9 +12,12 @@ typedef enum {
     RUN_ERROR_NONE, RUN_ERROR_INPUT, RUN_ERROR_MEMORY,
     RUN_ERROR_EVALUATION, RUN_ERROR_ASSERTION, RUN_ERROR_OBSERVER
 } RunErrorKind;
-typedef struct { size_t line, column; const char *message; RunErrorKind kind; } RunError;
+typedef struct {
+    size_t line, column; const char *message; RunErrorKind kind;
+    int has_counterexample; size_t counterexample_state;
+} RunError;
 
-typedef enum { RUN_START, RUN_STEP, RUN_END, RUN_ASSERTION, RUN_COMPLETE } RunEventKind;
+typedef enum { RUN_START, RUN_STEP, RUN_END, RUN_ASSERTION, RUN_COMPLETE, RUN_VERIFICATION } RunEventKind;
 typedef enum { ASSERTION_PASSED, ASSERTION_FALSE, ASSERTION_EVALUATION_ERROR } RunAssertionStatus;
 typedef struct {
     RunEventKind kind;
@@ -22,6 +25,8 @@ typedef struct {
     char input;
     int has_run;
     RunAssertionStatus assertion_status;
+    AstKind verification_kind;
+    size_t verification_state, verified_count;
 } RunEvent;
 /* Observer borrows the event during the call and returns zero on failure. */
 typedef int (*RunObserver)(void *context, const RunEvent *event);

@@ -93,11 +93,11 @@ static void invalid(void)
     expect_failure("machine m\non a { x = 1 y = 2 }\n", "expected statement separator or '}'", 2);
     expect_failure("machine m\non a { x = 1\n", "expected '}' to close block", 3);
     expect_failure("machine m\nrun repeat 2 { }\n", "repeat requires at least one item", 2);
-    expect_failure("machine m\nrun \"a\"; \"b\"\n", "expected final assertion or end of file", 2);
+    expect_failure("machine m\nrun \"a\"; \"b\"\n", "expected assertion, verification, or end of file", 2);
     expect_failure("machine m\nrun \"a\"\"b\"\n", "expected whitespace between run items", 2);
     expect_failure("machine m\nrun repeat 1 { \"a\"\"b\" }\n", "expected whitespace between run items", 2);
     expect_failure("machine m\nrun\n", "run requires at least one item", 3);
-    expect_failure("machine m\nrun \"a\"\nrun \"b\"\n", "expected final assertion or end of file", 3);
+    expect_failure("machine m\nrun \"a\"\nrun \"b\"\n", "expected assertion, verification, or end of file", 3);
 }
 
 static void enum_declarations(void)
@@ -115,9 +115,35 @@ static void enum_declarations(void)
     ast_free(root);
 }
 
+static void verification_statements(void)
+{
+    const char *source = "machine reachable\nreg always : bool = true\n"
+        "verify reachable always\nverify always always\n";
+    ParseError error; AstNode *root = parse(source, &error);
+    const AstNode *first;
+    CHECK(root != NULL);
+    first = root->first_child->next_sibling->next_sibling;
+    CHECK(first->kind == AST_VERIFY_REACHABLE && first->next_sibling->kind == AST_VERIFY_ALWAYS);
+    CHECK(first->as.location.line == 3 && first->first_child->as.text.line == 3);
+    ast_free(root);
+    expect_failure("machine m\nassert sometimes true\n", "expected 'final' after 'assert'", 2);
+    {
+        const char *inputs[] = {"assert reachable true", "assert always true", "verify final true", "verify", "verify reachable", "verfy always true"};
+        const char *messages[] = {"expected 'final' after 'assert'", "expected 'final' after 'assert'", "expected 'reachable' or 'always' after 'verify'", "expected 'reachable' or 'always' after 'verify'", "expected expression", "expected register, constant, match, handler, run, assertion, or verification"};
+        size_t columns[] = {8, 8, 8, 7, 17, 1};
+        size_t i; char text[128];
+        for (i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+            snprintf(text, sizeof(text), "machine m\n%s\n", inputs[i]);
+            root = parse(text, &error);
+            CHECK(root == NULL && error.line == 2 && error.column == columns[i]);
+            CHECK(strcmp(error.message, messages[i]) == 0);
+        }
+    }
+}
+
 int main(void)
 {
-    valid_turnstile(); expressions_and_print(); nested_and_multiline(); enum_declarations(); invalid();
+    valid_turnstile(); expressions_and_print(); nested_and_multiline(); enum_declarations(); verification_statements(); invalid();
     if (failures) { fprintf(stderr, "%d parser test group(s) failed\n", failures); return 1; }
     puts("PASS: parser unit tests");
     return 0;

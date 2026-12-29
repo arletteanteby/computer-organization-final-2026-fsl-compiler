@@ -1,5 +1,6 @@
 #include "parser.h"
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     const TokenList *tokens;
@@ -13,6 +14,13 @@ typedef struct {
 static const Token *current(const Parser *p) { return &p->tokens->items[p->pos]; }
 static int is(const Parser *p, TokenKind kind) { return current(p)->kind == kind; }
 static Token take(Parser *p) { return p->tokens->items[p->pos++]; }
+
+static int contextual(const Parser *p, const char *word)
+{
+    const Token *t = current(p); size_t n = strlen(word);
+    return t->kind == TOK_IDENTIFIER && t->length == n &&
+           memcmp(p->tokens->source + t->offset, word, n) == 0;
+}
 
 static void fail(Parser *p, const char *message)
 {
@@ -245,7 +253,7 @@ static AstNode *declaration(Parser *p)
         if (!p->failed) add(n, block(p));
         return n;
     }
-    fail(p, "expected register, constant, match, handler, run, or assertion");
+    fail(p, "expected register, constant, match, handler, run, assertion, or verification");
     return NULL;
 }
 
@@ -303,12 +311,20 @@ int parse_program(const TokenList *tokens, AstNode **root, ParseError *error)
         if (is(&p, TOK_ASSERT)) {
             AstNode *assertion = node(&p, AST_ASSERT, take(&p));
             add(program, assertion); phase = 2;
-            expect(&p, TOK_FINAL, "expected 'final' after 'assert'");
+            if (is(&p, TOK_FINAL)) take(&p);
+            else fail(&p, "expected 'final' after 'assert'");
             if (!p.failed) add(assertion, expression(&p, 1));
+        } else if (contextual(&p, "verify")) {
+            AstNode *verification = node(&p, AST_VERIFY_REACHABLE, take(&p));
+            add(program, verification); phase = 2;
+            if (contextual(&p, "reachable")) take(&p);
+            else if (contextual(&p, "always")) { if (verification) verification->kind = AST_VERIFY_ALWAYS; take(&p); }
+            else fail(&p, "expected 'reachable' or 'always' after 'verify'");
+            if (!p.failed) add(verification, expression(&p, 1));
         } else if (phase == 0) add(program, declaration(&p));
-        else fail(&p, "expected final assertion or end of file");
+        else fail(&p, "expected assertion, verification, or end of file");
         if (!p.failed && !is(&p, TOK_NEWLINE) && !is(&p, TOK_EOF))
-            fail(&p, "expected newline after declaration or assertion");
+            fail(&p, "expected newline after declaration, assertion, or verification");
         newlines(&p);
     }
     if (p.failed) {

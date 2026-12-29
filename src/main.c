@@ -1,6 +1,7 @@
 #include "parser.h"
 #include "output.h"
 #include "trace.h"
+#include "verification.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,24 @@ static int observe_run(void *context, const RunEvent *event)
         observers->trace_failed = 1; return 0;
     }
     return 1;
+}
+
+static void report_counterexample(const SemanticProgram *program, const Fsm *fsm, size_t state)
+{
+    char *letters; size_t length, i;
+    const int64_t *values = fsm->states.states[state].values;
+    if (!verification_witness(fsm, state, &letters, &length)) {
+        fputs("  Counterexample unavailable: unable to construct witness\n", stderr); return;
+    }
+    fputs("  Counterexample input: \"", stderr);
+    if (length) fwrite(letters, 1, length, stderr);
+    fprintf(stderr, "\"\n  State: %zu\n", state);
+    for (i = 0; i < program->count; i++) {
+        Token name = program->registers[i].name;
+        fputs("  ", stderr); fwrite(program->source + name.offset, 1, name.length, stderr);
+        fputs(" = ", stderr); (void)output_write_value(stderr, program, i, values[i]); fputc('\n', stderr);
+    }
+    free(letters);
 }
 
 static char *load_source(FILE *file, size_t *length)
@@ -116,9 +135,14 @@ int main(int argc, char **argv)
     if (!run_evaluate_observed(tree, &program, &fsm, &run, &run_error,
                                trace || highlight ? observe_run : NULL,
                                trace || highlight ? &observers : NULL)) {
-        if (run_error.kind == RUN_ERROR_OBSERVER)
-            run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message); goto fsm_done;
+        if (run_error.kind == RUN_ERROR_OBSERVER) {
+            if (observers.trace_failed && tracing.witness_allocation_failed) {
+                run_error.kind = RUN_ERROR_MEMORY; run_error.message = "out of memory while building verification witness";
+            } else run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
+        }
+        fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message);
+        if (run_error.has_counterexample) report_counterexample(&program, &fsm, run_error.counterexample_state);
+        goto fsm_done;
     }
     if (!output_publish(path, length, tree, &program, &fsm, &run, pretty,
                         highlight ? &execution : NULL, &output_error))

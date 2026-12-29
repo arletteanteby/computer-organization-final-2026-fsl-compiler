@@ -2,6 +2,7 @@
 # Run compiler unit and integration tests as their modules are implemented.
 set -eu
 
+./build/test/test_verification
 ./build/test/test_highlight
 ./build/test/test_visual
 ./build/test/test_regex

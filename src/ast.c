@@ -17,7 +17,8 @@ static const char *kind_name(AstKind kind)
         "program", "register", "match", "handler", "run", "assert",
         "block", "else", "assignment", "if", "repeat", "string",
         "name", "number", "boolean", "pattern", "unary", "binary",
-        "constant", "constant value", "integer value", "enum domain", "enum value"
+        "constant", "constant value", "integer value", "enum domain", "enum value",
+        "verify reachable", "verify always"
     };
     return names[kind];
 }

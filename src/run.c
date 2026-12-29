@@ -1,5 +1,6 @@
 #include "run.h"
 #include "evaluator.h"
+#include "verification.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -74,6 +75,7 @@ static int notify(RunObserver observer, void *context, const RunEvent *event, Ru
 {
     if (!observer || observer(context, event)) return 1;
     error->kind = RUN_ERROR_OBSERVER; error->message = "execution observer failed";
+    if (event->kind == RUN_VERIFICATION) { error->line = event->line; error->column = event->column; }
     return 0;
 }
 
@@ -86,6 +88,7 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
     RunEvent event = {0};
     memset(result, 0, sizeof(*result));
     error->line = error->column = 1; error->message = NULL; error->kind = RUN_ERROR_NONE;
+    error->has_counterexample = 0; error->counterexample_state = 0;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) run = item;
     if (run) {
@@ -112,6 +115,33 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
     if (!notify(observer, context, &event, error)) goto fail;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling) {
         int64_t value; EvalError eval;
+        if (item->kind == AST_VERIFY_REACHABLE || item->kind == AST_VERIFY_ALWAYS) {
+            VerificationResult verification;
+            event.kind = RUN_VERIFICATION; event.verification_kind = item->kind;
+            event.line = item->as.location.line; event.column = item->as.location.column;
+            if (!verification_check(item, program, fsm, &verification, &eval)) {
+                error->kind = RUN_ERROR_EVALUATION;
+                error->line = eval.line; error->column = eval.column; error->message = eval.message;
+                event.assertion_status = ASSERTION_EVALUATION_ERROR;
+                if (observer) (void)observer(context, &event);
+                goto fail;
+            }
+            if (!verification.passed) {
+                error->kind = RUN_ERROR_ASSERTION;
+                error->line = item->as.location.line; error->column = item->as.location.column;
+                if (item->kind == AST_VERIFY_ALWAYS) {
+                    error->message = "verify always failed";
+                    error->has_counterexample = 1; error->counterexample_state = verification.state;
+                } else error->message = "verify reachable failed: no reachable configuration satisfies the expression";
+                event.assertion_status = ASSERTION_FALSE;
+                if (observer) (void)observer(context, &event);
+                goto fail;
+            }
+            event.assertion_status = ASSERTION_PASSED;
+            event.verification_state = verification.state; event.verified_count = verification.checked;
+            if (!notify(observer, context, &event, error)) goto fail;
+            continue;
+        }
         if (item->kind != AST_ASSERT) continue;
         if (!evaluate_expression(item->first_child, program->source,
                                  fsm->states.states[result->final_state].values, &value, &eval)) {

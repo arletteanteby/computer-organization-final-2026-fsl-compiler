@@ -372,10 +372,12 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             r->initial = value;
         } else if (item->kind == AST_HANDLER) {
             if (!check_block(&c, item->first_child->next_sibling)) break;
-        } else if (item->kind == AST_ASSERT) {
-            if (!has_run) { fail(&c, item, "assert final requires a run"); break; }
+        } else if (item->kind == AST_ASSERT || item->kind == AST_VERIFY_REACHABLE || item->kind == AST_VERIFY_ALWAYS) {
+            if (item->kind == AST_ASSERT && !has_run) { fail(&c, item, "assert final requires a run"); break; }
             if (!check_expr(&c, item->first_child)) break;
-            if (item->first_child->value_type != VALUE_BOOLEAN) { fail(&c, item, "assertion must be Boolean"); break; }
+            if (item->first_child->value_type != VALUE_BOOLEAN) {
+                fail(&c, item, item->kind == AST_ASSERT ? "assertion must be Boolean" : "verification must be Boolean"); break;
+            }
         }
     }
     free(c.constants);

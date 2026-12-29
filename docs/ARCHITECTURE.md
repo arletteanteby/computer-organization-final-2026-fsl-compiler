@@ -24,11 +24,13 @@ flowchart TB
     HasMatch -- No --> Check
     Check --> FSM["fsm.c: generate reachable FSM by BFS"]
     FSM --> Run["run.c: expand and simulate run"]
-    Run --> Assert["run.c: check final assertions"]
+    Run --> Assert["run.c: check assertions and verification in source order"]
     Assert --> Output["output.c: stage and publish files"]
     Check -. evaluates constant initializers .-> Eval["evaluator.c: expression and handler evaluation"]
     FSM -. evaluates handlers .-> Eval
     Assert -. evaluates final expressions .-> Eval
+    Assert -. checks state properties .-> Verify["verification.c: evaluate reachable states and reconstruct witnesses"]
+    Verify -. evaluates expressions .-> Eval
     FSM -. finds or stores states .-> Store["state_store.c: state lookup and storage"]
 ```
 
@@ -69,7 +71,7 @@ tightly. Unary minus is not part of this grammar.
 
 The first meaningful declaration is `machine`; leading blank and comment
 lines are accepted. Registers, constants, matches and handlers precede the
-optional run and final assertions. Blocks contain assignments and nested `if`
+optional run, followed by assertions and verification statements. Blocks contain assignments and nested `if`
 statements; run items are strings or nested `repeat` blocks. Empty strings and
 zero repeats are allowed; a repeat block must contain at least one item. The
 parser reports its first syntax error and releases partial nodes.
@@ -230,6 +232,43 @@ assertion against the final configuration; a false assertion or runtime
 arithmetic error stops compilation. BFS explores all reachable inputs, while
 this phase follows only the specified run, including repeated visits.
 
+### Reachability and invariant verification
+
+The parser recognizes `verify` in the trailing statement section and
+`reachable` and `always` contextually after it, using borrowed source text in
+the token list. These words remain identifiers elsewhere. Separate AST kinds
+own the existing expression nodes. Semantic analysis applies the same Boolean
+type checking. `assert final` requires a run as the assignment specifies;
+`verify` does not. The run assertion loop processes both constructs in source
+order and delegates each verification to `verification.c` after the FSM and
+actual run are available.
+
+The verifier scans every stored reachable configuration, including the initial
+state and states distinguished by hidden matcher IDs, and evaluates the typed
+expression without modifying the store. It records the first BFS-ordered state
+that satisfies `reachable` or violates `always`, but continues the scan to
+check for evaluation errors. The first error aborts verification at its
+original expression location, even if an earlier state settled the property.
+Normal Boolean short-circuiting applies within each state. Otherwise the
+recorded state is a shortest witness or counterexample because BFS stores the
+first-discovery parent and incoming letter for each state.
+
+For a witness of length L, `verification_witness` follows parent IDs to state 0,
+allocates L bytes and fills them backward. State 0 uses an empty witness without
+allocation. The caller frees the buffer. Failed `verify always` statements report the
+counterexample and visible values; failed `verify reachable` statements report that
+no state satisfies the expression. Allocation failure during failure reporting
+does not replace the original verification error. Successful details are emitted
+only with `--trace`, through a separate verification event that the highlighting
+collector ignores. Verification events carry the statement location, including
+when witness allocation fails. Witness letters are never simulated as the actual run.
+
+With S reachable states and expression-evaluation cost E, each verification costs
+O(S·E) time and no per-state allocation. A witness costs O(L) time and O(L)
+temporary space. The stored state space is complete for the compiler's input
+alphabet, so scanning it is sufficient for these state predicates; it does not
+express temporal properties about ordering along a path.
+
 ### Optional execution tracing
 
 `run_evaluate_observed` extends the existing run loop with an optional callback;
@@ -272,7 +311,7 @@ For example, `example.fsl` declaring `machine desert` produces `desert.fsm`,
 `desert.inputs`, `desert.map` and `desert.dot` beside the source. The general
 assignment example uses matching source and machine names; the FSL language
 description explicitly assigns the output base to the declared machine name.
-All semantic checks, BFS, run execution and assertions complete before output
+All semantic checks, BFS, run execution, assertions and verifications complete before output
 publication. The publisher writes each file to an exclusively created staging
 file, closes it, reserves or backs up destinations, and installs the four to
 six requested files together using the same rollback bookkeeping.
@@ -292,7 +331,7 @@ IDs visited; `RUN_END` records the final state. Collection is O(1) per step and
 uses fixed O(S + T) bounded storage (at most `FSM_MAX_TRANSITIONS + 1` states
 and `FSM_MAX_TRANSITIONS` transitions). Counters are checked before increment.
 The caller owns this stack value, with no allocations or execution history.
-A failed run or assertion never reaches publication.
+A failed run, assertion or verification never reaches publication.
 
 The existing pretty writer consumes these statistics when producing the extra
 `.highlight.dot` file. It groups transitions by source, destination and

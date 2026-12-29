@@ -169,3 +169,18 @@ Locally, `make check`, `make test-sanitize`, the sanitized highlighting
 integration suite and `make -C ../fsm test` passed; the simulator reported
 23 passing tests. Graphviz rendered all three examples and minimized Shofar.
 The fault-injection cases use the separate non-sanitized fault-test compiler.
+
+## Reachability and invariant verification
+
+`tests/unit/test_verification.c` checks BFS-ordered witnesses, initial-state
+paths, full-state evaluation, short-circuiting and injected witness-allocation
+failure. `tests/integration/verification.sh` tests contextual identifiers,
+Boolean validation, mixed source order, empty and absent runs, enum and constant
+expressions, hidden matcher progress and default/minimized machines. It replays
+witnesses with the unmodified simulator, checks shorter fixture inputs, compares
+all generated files with and without verification, and checks failure rollback.
+It also checks contextual names, the required run for `assert final`, rejected
+legacy syntax, parser locations, and the verification statement location when
+witness allocation fails. Tracing counts verification and final assertions
+separately.
+The integration script also runs with a sanitized compiler build.

@@ -61,7 +61,7 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 | Completed — Graphviz path highlighting | `--highlight` shows the actual run while retaining the complete FSM. | A bounded observer counts transitions and visits; optional output is staged with existing files. | Grouped edges distinguish executed letters and individual frequencies. |
 | Completed — transition frequencies | The highlighting collector counts each executed FSM transition. | Counts appear in highlighted labels and contribute to run coverage. | Source-level tracing remains a separate optional feature. |
 | Optional — source-level tracing | Explain executed source statements and selected branches, not BFS exploration; extend evaluator, AST metadata and run reporting. | Depends on preserving source spans through normalization and mapping each actual step to statements. Test nested conditions, short-circuiting, shorthand and revisits. Trace storage needs explicit lifetime. | High effort; strong presentation value, but instrumentation can complicate a readable evaluator. |
-| Optional — reachability assertions | Check a property across all reachable configurations and provide a shortest input witness using existing BFS parent links. Syntax and failure semantics are undecided; extend lexer/parser, semantics and FSM analysis. | Separate exploration witnesses from the actual run; reconstruct paths via parent IDs and free buffers. Test initial-state failures, cycles, multiple witnesses and match progress. | High effort; demonstrates BFS and verification, but adds language and reporting complexity. |
+| Completed — reachability verification | `verify reachable` and `verify always` check stored reachable configurations without a run; `assert final` retains the assignment's run requirement. | BFS parents provide shortest witnesses and counterexamples; `--trace` reports successful details. | State predicates do not add temporal logic or alter the actual run. |
 | Optional — `else if` | Express condition chains, potentially lowering to nested conditionals in parser/AST. Exact grammar and source locations need review. | Preserve evaluation order and diagnostic locations; check nested else association, multiline input and short-circuit behavior. Own any new AST nodes under existing tree rules. | Low–medium effort; readable programs, modest algorithmic novelty. |
 | Optional — `switch` | Dispatch among cases; decide syntax, matching, defaults, duplicates and fall-through before implementing. Potentially lower to existing conditionals. | Extend lexer/parser, semantic checking and possibly AST normalization; test invalid/duplicate cases, default and nesting. New nodes or lowered trees need normal ownership/cleanup. | High effort; convenient for multiway state logic but has many semantic choices. |
 | Completed — named-value registers | Register-specific enum domains use contextual member resolution and strong typing. | Ordinals occupy existing state slots; persistent domain metadata supplies symbolic output. | See the architecture and testing documents for design and verification. |
@@ -166,8 +166,8 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 ## Suggested optional implementation order
 
 After required submission verification, a possible sequence is: (1) safe
-constant folding; (2) `else if` for syntax practice; (3) source tracing or
-reachability assertions for deeper compiler/BFS work; and (4) `switch` or
+constant folding; (2) `else if` for syntax practice; (3) source tracing for
+deeper compiler work; and (4) `switch` or
 performance restructuring only if a
 specific use case justifies their complexity. This order is **optional** and
 not a commitment to implement any feature. Define syntax, ownership, tests and

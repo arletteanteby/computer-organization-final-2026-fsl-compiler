@@ -31,10 +31,10 @@
 
 ## Extension scope
 
-- The required language and the named-constant, update-shorthand, arithmetic, enum-register, pretty Graphviz, execution tracing, execution highlighting and optional regex-DFA-minimization extensions are implemented. Consult `docs/ROADMAP.md` before implementing optional features; distinguish proposed ideas from approved work.
+- The required language and the named-constant, update-shorthand, arithmetic, enum-register, pretty Graphviz, execution tracing, execution highlighting, reachability verification and optional regex-DFA-minimization extensions are implemented. `assert final` requires a run; independent state-space checks use `verify`. Consult `docs/ROADMAP.md` before implementing optional features; distinguish proposed ideas from approved work.
 - Resolve constants during compilation. Normalize register update shorthands into ordinary assignments after type checking. Preserve the original source location and apply the same wrapping rules as an explicit assignment.
 - Preserve checked arithmetic, short-circuit evaluation and wrapping only at assignment. Do not assume the two shorthand features count separately for grading.
-- Defer source-level tracing, reachability assertions, `else if` and `switch` until explicitly requested. Preserve source locations, BFS parent links and the distinction between exploration and the actual run.
+- Defer source-level tracing, `else if` and `switch` until explicitly requested. Preserve source locations, BFS parent links and the distinction between exploration and the actual run.
 
 ## Reference simulator
 

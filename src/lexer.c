@@ -203,6 +203,7 @@ int lex_source(const char *source, size_t length, TokenList *tokens, LexError *e
     Lexer lexer = {source, length, 0, 1, 1, tokens, error, 0};
     Token end;
     tokens->items = NULL; tokens->count = tokens->capacity = 0;
+    tokens->source = source;
     memset(&tokens->inputs, 0, sizeof(tokens->inputs));
     error->message = NULL; error->offset = 0; error->line = error->column = 1;
     while (lexer.pos < length) {

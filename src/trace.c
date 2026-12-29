@@ -1,4 +1,6 @@
 #include "trace.h"
+#include "verification.h"
+#include <stdlib.h>
 #include <string.h>
 
 static int token_text(FILE *file, const char *source, Token token)
@@ -92,7 +94,30 @@ int trace_observe(void *context, const RunEvent *event)
         return fflush(out) == 0;
     case RUN_COMPLETE:
         if (trace->assertions_passed && fprintf(out, "Assertions passed: %zu\n", trace->assertions_passed) < 0) return 0;
+        if (trace->verifications_passed && fprintf(out, "Verifications passed: %zu\n", trace->verifications_passed) < 0) return 0;
         return fflush(out) == 0;
+    case RUN_VERIFICATION:
+        if (event->assertion_status != ASSERTION_PASSED) {
+            if (event->assertion_status == ASSERTION_EVALUATION_ERROR) {
+                if (fputs("Verification evaluation error\n", out) == EOF) return 0;
+            } else if (fprintf(out, "Verification failed at %zu:%zu\n", event->line, event->column) < 0) return 0;
+            if (fprintf(out, "Verifications passed before failure: %zu\n", trace->verifications_passed) < 0) return 0;
+            return fflush(out) == 0;
+        }
+        if (event->verification_kind == AST_VERIFY_ALWAYS) {
+            if (fprintf(out, "ALWAYS: PASS\n  Configurations verified: %zu\n", event->verified_count) < 0) return 0;
+            trace->verifications_passed++; return 1;
+        }
+        else {
+            char *letters; size_t length; int ok;
+            if (!verification_witness(trace->fsm, event->verification_state, &letters, &length)) {
+                trace->witness_allocation_failed = 1; return 0;
+            }
+            ok = fputs("REACHABLE: PASS\n  Witness: \"", out) != EOF &&
+                 (!length || fwrite(letters, 1, length, out) == length) &&
+                 fprintf(out, "\"\n  State: %zu\n", event->verification_state) >= 0;
+            free(letters); if (ok) trace->verifications_passed++; return ok;
+        }
     }
     return 0;
 }

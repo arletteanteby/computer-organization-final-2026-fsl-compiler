@@ -8,8 +8,9 @@ typedef struct {
     const AstNode *tree;
     const SemanticProgram *program;
     const Fsm *fsm;
-    size_t assertions_passed;
+    size_t assertions_passed, verifications_passed;
     int has_run;
+    int witness_allocation_failed;
 } Trace;
 
 /* Streams events without owning or retaining their data. */

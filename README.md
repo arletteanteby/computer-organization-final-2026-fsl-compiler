@@ -12,7 +12,7 @@ state machine compatible with Professor Shamash's unmodified [FSM simulator](htt
 The compiler is written in portable C11. It scans and parses source into an
 abstract syntax tree, validates names and types, compiles match patterns to
 DFAs, and explores reachable configurations in breadth-first order. It follows
-the supplied run through the generated machine, checks final assertions, and
+the supplied run through the generated machine, checks assertions and verification statements, and
 writes four output files.
 
 ## Building and running
@@ -134,6 +134,33 @@ may not collide with any register or constant. An unqualified member needs a
 register or assignment target to provide its domain; `RED == GREEN` alone is
 invalid. The compiler stores ordinals internally and prints symbolic values in
 `.map`, `.dot` and `.pretty.dot`; `.fsm` and `.inputs` remain unchanged.
+
+### Reachability and invariant verification
+
+In addition to `assert final`, FSL supports:
+
+```fsl
+verify reachable condition == FORGIVEN
+verify always count <= 10
+```
+
+`reachable` succeeds if at least one reachable configuration satisfies the
+Boolean expression; `always` succeeds if every reachable configuration does.
+They do not require a run. `assert final` instead checks only the final state of
+an actual run and requires one, as specified by the assignment. The separate
+`verify` construct preserves that rule. Assertions and verification statements
+may be interleaved and are checked in source order. `verify`, `reachable` and
+`always` remain available as ordinary identifiers in other contexts.
+
+Each verification evaluates all reachable configurations, including
+state 0 and states with distinct hidden matcher progress. If any evaluation
+fails, such as division by zero, compilation fails even if an earlier state
+already settled the property. Boolean short-circuiting still applies within each
+expression. A false `always` reports a shortest counterexample; an unreachable
+property reports that no state satisfies it. With `--trace`, successful
+`reachable` verifications show a shortest witness and successful `always`
+verifications show the number of checked states. An empty witness is written as
+`""`. Witnesses are not part of the run, generated inputs or highlighting.
 
 ### Execution tracing
 

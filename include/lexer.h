@@ -33,6 +33,7 @@ typedef struct {
     Token *items;
     size_t count, capacity;
     InputAnnotations inputs;
+    const char *source; /* Borrowed for contextual parsing. */
 } TokenList;
 
 typedef struct {
