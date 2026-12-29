@@ -48,6 +48,19 @@ static FILE *temporary(const char *destination, const char *role, char **path)
     return NULL;
 }
 
+int output_write_value(FILE *file, const SemanticProgram *program, size_t index, int64_t value)
+{
+    const Register *reg = &program->registers[index];
+    if (reg->type == VALUE_BOOLEAN) return fputs(value ? "true" : "false", file) != EOF;
+    if (reg->type == VALUE_ENUM) {
+        Token member;
+        if (value < 0 || (uint64_t)value >= reg->enum_count) return 0;
+        member = reg->enum_members[(size_t)value];
+        return fwrite(program->source + member.offset, 1, member.length, file) == member.length;
+    }
+    return fprintf(file, "%" PRId64, value) >= 0;
+}
+
 static int values(FILE *file, const SemanticProgram *program, const int64_t *v, const char *separator)
 {
     size_t i;
@@ -56,15 +69,7 @@ static int values(FILE *file, const SemanticProgram *program, const int64_t *v, 
         if (fputs(separator, file) == EOF ||
             fwrite(program->source + name.offset, 1, name.length, file) != name.length ||
             fputc('=', file) == EOF) return 0;
-        if (program->registers[i].type == VALUE_BOOLEAN) {
-            if (fputs(v[i] ? "true" : "false", file) == EOF) return 0;
-        } else if (program->registers[i].type == VALUE_ENUM) {
-            const Register *reg = &program->registers[i];
-            Token member;
-            if (v[i] < 0 || (uint64_t)v[i] >= reg->enum_count) return 0;
-            member = reg->enum_members[(size_t)v[i]];
-            if (fwrite(program->source + member.offset, 1, member.length, file) != member.length) return 0;
-        } else if (fprintf(file, "%" PRId64, v[i]) < 0) return 0;
+        if (!output_write_value(file, program, i, v[i])) return 0;
     }
     return 1;
 }

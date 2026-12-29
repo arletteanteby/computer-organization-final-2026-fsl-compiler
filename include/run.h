@@ -8,12 +8,31 @@ typedef struct {
     size_t length, final_state;
 } RunResult;
 
-typedef struct { size_t line, column; const char *message; } RunError;
+typedef enum {
+    RUN_ERROR_NONE, RUN_ERROR_INPUT, RUN_ERROR_MEMORY,
+    RUN_ERROR_EVALUATION, RUN_ERROR_ASSERTION, RUN_ERROR_OBSERVER
+} RunErrorKind;
+typedef struct { size_t line, column; const char *message; RunErrorKind kind; } RunError;
+
+typedef enum { RUN_START, RUN_STEP, RUN_END, RUN_ASSERTION, RUN_COMPLETE } RunEventKind;
+typedef enum { ASSERTION_PASSED, ASSERTION_FALSE, ASSERTION_EVALUATION_ERROR } RunAssertionStatus;
+typedef struct {
+    RunEventKind kind;
+    size_t step, length, from, to, transition, line, column;
+    char input;
+    int has_run;
+    RunAssertionStatus assertion_status;
+} RunEvent;
+/* Observer borrows the event during the call and returns zero on failure. */
+typedef int (*RunObserver)(void *context, const RunEvent *event);
 
 /* Borrows all inputs. On failure frees partial output. Caller frees a
  * successful result with run_free. No run means an empty input sequence. */
 int run_evaluate(const AstNode *tree, const SemanticProgram *program,
                  const Fsm *fsm, RunResult *result, RunError *error);
+int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
+                          const Fsm *fsm, RunResult *result, RunError *error,
+                          RunObserver observer, void *context);
 void run_free(RunResult *result);
 
 #endif

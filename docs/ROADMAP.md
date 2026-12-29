@@ -57,7 +57,7 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 
 | Status and idea | Purpose, proposed behavior and modules | Data, dependencies, edge cases and tests | Tradeoff and educational value |
 |---|---|---|---|
-| Optional — execution tracing | Report the actual run's input, old/new states, and register values or changes. Extend `run.c` and CLI/output interfaces; a flag and format would need design. Existing borrowed input-description metadata could supply human-readable input names. | Store or stream per-step records with clear ownership; account for empty runs, revisits and long repeats. Compare trace steps with simulator and map, including cycles. | Medium effort; makes behavior easy to demonstrate but can produce large output and must not alter required file formats. |
+| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting and statement tracing remain separate optional features. |
 | Optional — Graphviz path highlighting | Mark edges traversed by the actual run while retaining the full reachable graph; extend `run.c` and `output.c`. | Depends on tracking actual transitions, including repeated edges; own and free the path or edge counts. Check empty runs, cycles and DOT escaping; render and compare graphs. | Medium; visually engaging but a single highlighted edge can hide how often it was used. |
 | Optional — transition frequencies | Count how often each transition occurs in the actual run and optionally show counts in a visualization or trace. | Extend run recording and output; define ownership and handle repeated edges, empty runs and count overflow. Compare counts with known input sequences. | Builds on run tracking; useful for demonstrations, but adds storage and display choices. |
 | Optional — source-level tracing | Explain executed source statements and selected branches, not BFS exploration; extend evaluator, AST metadata and run reporting. | Depends on preserving source spans through normalization and mapping each actual step to statements. Test nested conditions, short-circuiting, shorthand and revisits. Trace storage needs explicit lifetime. | High effort; strong presentation value, but instrumentation can complicate a readable evaluator. |
@@ -165,9 +165,9 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 
 ## Suggested optional implementation order
 
-After required submission verification, a possible sequence is: (1) simple
-actual-run tracing for visible presentation value; (2) Graphviz highlighting
-if the trace representation proves useful; (3) safe constant folding as a
+After required submission verification, a possible sequence is: (1) Graphviz
+highlighting using run observer events; (2) transition frequencies if tracking
+the run proves useful; (3) safe constant folding as a
 small compiler optimization; (4) `else if` for syntax practice; (5) source
 tracing or reachability assertions for deeper compiler/BFS work; and (6)
 `switch` or performance restructuring only if a

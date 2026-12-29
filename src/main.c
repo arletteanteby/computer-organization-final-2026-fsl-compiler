@@ -1,5 +1,6 @@
 #include "parser.h"
 #include "output.h"
+#include "trace.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +35,8 @@ int main(int argc, char **argv)
     InputAnnotations inputs;
     FsmError fsm_error; RunError run_error; OutputError output_error;
     AstNode *tree; SemanticProgram program; Fsm fsm; RunResult run;
-    int status = 1, minimize = 0, pretty = 0, options_done = 0, i;
+    Trace tracing;
+    int status = 1, minimize = 0, pretty = 0, trace = 0, options_done = 0, i;
     const char *path = NULL;
     for (i = 1; i < argc; i++) {
         if (!options_done && strcmp(argv[i], "--") == 0) {
@@ -45,6 +47,9 @@ int main(int argc, char **argv)
         } else if (!options_done && strcmp(argv[i], "--pretty") == 0) {
             if (pretty) { fprintf(stderr, "duplicate option: --pretty\n"); goto usage; }
             pretty = 1;
+        } else if (!options_done && strcmp(argv[i], "--trace") == 0) {
+            if (trace) { fprintf(stderr, "duplicate option: --trace\n"); goto usage; }
+            trace = 1;
         } else if (!options_done && argv[i][0] == '-') {
             fprintf(stderr, "unknown option: %s\n", argv[i]); goto usage;
         } else {
@@ -88,7 +93,11 @@ int main(int argc, char **argv)
     }
     if (minimize)
         fprintf(stderr, "combined FSM: %zu states, %zu transitions\n", fsm.states.count, fsm.transition_count);
-    if (!run_evaluate(tree, &program, &fsm, &run, &run_error)) {
+    if (trace) trace_init(&tracing, stderr, tree, &program, &fsm);
+    if (!run_evaluate_observed(tree, &program, &fsm, &run, &run_error,
+                               trace ? trace_observe : NULL, trace ? &tracing : NULL)) {
+        if (trace && run_error.kind == RUN_ERROR_OBSERVER)
+            run_error.message = "cannot write execution trace";
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message); goto fsm_done;
     }
     if (!output_publish(path, length, tree, &program, &fsm, &run, pretty, &output_error))
@@ -111,6 +120,6 @@ source_done:
     free(source);
     return status;
 usage:
-    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--] source.fsl\n", argv[0]);
+    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--trace] [--] source.fsl\n", argv[0]);
     return 1;
 }

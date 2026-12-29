@@ -230,6 +230,38 @@ assertion against the final configuration; a false assertion or runtime
 arithmetic error stops compilation. BFS explores all reachable inputs, while
 this phase follows only the specified run, including repeated visits.
 
+### Optional execution tracing
+
+`run_evaluate_observed` extends the existing run loop with an optional callback;
+`run_evaluate` remains a wrapper without one. Start, transition, end, assertion
+and completion events are borrowed for the callback only. Each transition
+includes its one-based step, input, source, destination and transition index.
+The loop still uses the same expanded input buffer and generated transition
+table, with no second simulation or handler evaluation.
+
+`trace.c` streams events to a borrowed `FILE *`, consulting immutable state
+configurations for net visible differences and hidden matcher slots. It reuses
+`output_write_value` for integers, Booleans and enums, and borrows annotation
+source slices for input names. Non-ASCII and control bytes in descriptions
+are escaped as hexadecimal bytes for safe terminal output. The formatter owns
+no history and allocates no per-step memory. Assertion failure preserves the
+trace and original diagnostic; stream failures stop compilation before output
+publication. `RunErrorKind` distinguishes input, allocation, evaluation,
+false-assertion and observer failures without depending on diagnostic text.
+Assertion events distinguish a false result from an evaluation error. Observer
+failure stops a successful execution; if an assertion or evaluation has already
+failed, its original diagnostic takes precedence over an observer failure.
+A future observer could accumulate visited transitions for
+highlighting or counts, but none are stored by the current trace.
+
+For U expanded inputs, T generated transitions and R visible registers, the
+existing simulation takes O(U·T) transition lookup time; tracing adds O(U·R)
+comparisons plus the bytes printed. It uses O(1) extra storage relative to U,
+in addition to the existing O(U) expanded input buffer. A self-loop has the
+same state ID; hidden matcher progress may change across distinct states whose
+visible register values happen to match. The trace reports net transition
+changes, not intermediate assignments.
+
 ## Output generation
 
 `output.c` formats `.fsm` transitions, `.inputs` letters, `.map` visible values,

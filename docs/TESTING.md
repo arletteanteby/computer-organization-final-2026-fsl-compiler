@@ -142,3 +142,16 @@ annotations, ordering, all 26 letters, empty alphabets and relevant style keys;
 renders punctuation and markup-like descriptions when Graphviz is available;
 and injects a legend-staging failure to verify rollback. Existing pretty tests
 still expand grouped edges and compare every actual transition.
+
+## Execution tracing
+
+`tests/unit/test_run.c` exercises observer events, failed assertions and an
+observer failure at every event stage, typed errors, and primary-error priority.
+`tests/integration/trace.sh` compares each traced transition
+with the unmodified simulator and checks net register changes against the map.
+It covers flag permutations, output identity, enums and input descriptions,
+self-loops, hidden and multiple matchers, repeated inputs, empty and absent runs,
+false assertions, division/remainder by zero, checked overflow, a closed trace
+stream and a 10,000-step run. It checks source locations, earlier assertion
+counts and preservation of existing files after failures. Default and
+minimized Shofar traces are compared after every input.

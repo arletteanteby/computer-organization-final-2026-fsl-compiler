@@ -5,6 +5,9 @@
 
 typedef struct { char message[1024]; } OutputError;
 
+/* Write one visible register value using the map/DOT representation. */
+int output_write_value(FILE *file, const SemanticProgram *program, size_t index, int64_t value);
+
 /* After all compilation checks succeed, stage and publish the four required
  * outputs and, if requested, a fifth pretty DOT file. The caller retains all
  * inputs. Failed publication attempts restoration; recovery files are retained

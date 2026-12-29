@@ -25,7 +25,7 @@ static int measure(const AstNode *item, const char *source, size_t *length, RunE
     if (item->kind == AST_REPEAT) {
         if (!repeat_count(child, source, &count)) {
             error->line = child->as.text.line; error->column = child->as.text.column;
-            error->message = "repeat count is too large"; return 0;
+            error->kind = RUN_ERROR_INPUT; error->message = "repeat count is too large"; return 0;
         }
         child = child->next_sibling;
     } else count = 1;
@@ -39,7 +39,7 @@ static int measure(const AstNode *item, const char *source, size_t *length, RunE
     return 1;
 overflow:
     error->line = item->as.location.line; error->column = item->as.location.column;
-    error->message = "expanded run is too large"; return 0;
+    error->kind = RUN_ERROR_INPUT; error->message = "expanded run is too large"; return 0;
 }
 
 static void expand(const AstNode *item, const char *source, char *out, size_t *position)
@@ -70,43 +70,81 @@ void run_free(RunResult *result)
     memset(result, 0, sizeof(*result));
 }
 
-int run_evaluate(const AstNode *tree, const SemanticProgram *program,
-                 const Fsm *fsm, RunResult *result, RunError *error)
+static int notify(RunObserver observer, void *context, const RunEvent *event, RunError *error)
+{
+    if (!observer || observer(context, event)) return 1;
+    error->kind = RUN_ERROR_OBSERVER; error->message = "execution observer failed";
+    return 0;
+}
+
+int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
+                          const Fsm *fsm, RunResult *result, RunError *error,
+                          RunObserver observer, void *context)
 {
     const AstNode *item, *run = NULL;
     size_t position = 0, i, j;
+    RunEvent event = {0};
     memset(result, 0, sizeof(*result));
-    error->line = error->column = 1; error->message = NULL;
+    error->line = error->column = 1; error->message = NULL; error->kind = RUN_ERROR_NONE;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) run = item;
     if (run) {
         if (!measure(run, program->source, &result->length, error)) goto fail;
         if (result->length) {
             result->inputs = malloc(result->length);
-            if (!result->inputs) { error->message = "out of memory while expanding run"; goto fail; }
+            if (!result->inputs) { error->kind = RUN_ERROR_MEMORY; error->message = "out of memory while expanding run"; goto fail; }
             expand(run, program->source, result->inputs, &position);
         }
     }
+    event.kind = RUN_START; event.has_run = run != NULL; event.length = result->length;
+    if (!notify(observer, context, &event, error)) goto fail;
     for (i = 0; i < result->length; i++) {
         for (j = 0; j < fsm->transition_count; j++)
             if (fsm->transitions[j].from == result->final_state &&
                 fsm->transitions[j].input == result->inputs[i]) break;
-        if (j == fsm->transition_count) { error->message = "run input has no transition"; goto fail; }
+        if (j == fsm->transition_count) { error->kind = RUN_ERROR_INPUT; error->message = "run input has no transition"; goto fail; }
+        event.kind = RUN_STEP; event.step = i + 1; event.from = result->final_state;
+        event.to = fsm->transitions[j].to; event.transition = j; event.input = result->inputs[i];
         result->final_state = fsm->transitions[j].to;
+        if (!notify(observer, context, &event, error)) goto fail;
     }
+    event.kind = RUN_END; event.to = result->final_state;
+    if (!notify(observer, context, &event, error)) goto fail;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling) {
         int64_t value; EvalError eval;
         if (item->kind != AST_ASSERT) continue;
         if (!evaluate_expression(item->first_child, program->source,
                                  fsm->states.states[result->final_state].values, &value, &eval)) {
-            error->line = eval.line; error->column = eval.column; error->message = eval.message; goto fail;
+            error->kind = RUN_ERROR_EVALUATION;
+            error->line = eval.line; error->column = eval.column; error->message = eval.message;
+            event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_EVALUATION_ERROR;
+            event.line = item->as.location.line; event.column = item->as.location.column;
+            /* The evaluation error is primary even if its observer fails. */
+            if (observer) (void)observer(context, &event);
+            goto fail;
         }
         if (!value) {
             error->line = item->as.location.line; error->column = item->as.location.column;
-            error->message = "final assertion is false"; goto fail;
+            error->kind = RUN_ERROR_ASSERTION; error->message = "final assertion is false";
+            event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_FALSE;
+            event.line = error->line; event.column = error->column;
+            /* Preserve the original failed-assertion diagnostic. */
+            if (observer) (void)observer(context, &event);
+            goto fail;
         }
+        event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_PASSED;
+        event.line = item->as.location.line; event.column = item->as.location.column;
+        if (!notify(observer, context, &event, error)) goto fail;
     }
+    event.kind = RUN_COMPLETE;
+    if (!notify(observer, context, &event, error)) goto fail;
     return 1;
 fail:
     run_free(result); return 0;
+}
+
+int run_evaluate(const AstNode *tree, const SemanticProgram *program,
+                 const Fsm *fsm, RunResult *result, RunError *error)
+{
+    return run_evaluate_observed(tree, program, fsm, result, error, NULL, NULL);
 }

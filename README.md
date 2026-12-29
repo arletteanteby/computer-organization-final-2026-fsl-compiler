@@ -134,6 +134,30 @@ register or assignment target to provide its domain; `RED == GREEN` alone is
 invalid. The compiler stores ordinals internally and prints symbolic values in
 `.map`, `.dot` and `.pretty.dot`; `.fsm` and `.inputs` remain unchanged.
 
+### Execution tracing
+
+Use `./fslc --trace examples/desert.fsl` to stream the actual expanded run to
+standard error. `--trace` combines with the other options in either order, for
+example `./fslc --minimize --pretty --trace examples/shofar.fsl`. The generated
+files are unchanged. A Desert excerpt is:
+
+```text
+Step 1 | 'h' (Hunger) | State 0 -> 2
+  condition: FAITHFUL -> COMPLAINING
+
+Step 3 | 'm' (Manna) | State 0 -> 0
+  Self-loop; no register changes
+```
+
+The trace includes initial and final visible values, net changes per input,
+input descriptions, matcher progress and evaluated assertion results. It
+follows the actual run, not BFS discovery. A state change with unchanged
+visible values may indicate hidden regex progress; it is not a self-loop.
+Tracing does not show intermediate assignments inside a handler. A missing run
+is reported explicitly. A false assertion and an assertion evaluation error
+are labeled separately; either retains the preceding trace and prevents output
+publication. An observer output failure also stops compilation.
+
 ### Input descriptions in pretty diagrams
 
 Optional comments give input letters human-readable names:
@@ -232,7 +256,7 @@ literal letters. Regex DFA construction is eager and may grow rapidly for some
 patterns. Expanded runs are held in memory. Register bounds are nonnegative
 integer literals, and arithmetic intermediates are checked signed 64-bit values;
 unary minus and regex escaping are not supported. General constant folding and
-execution tracing are not implemented. Output replacement uses four separate
+source-level statement tracing are not implemented. Output replacement uses four separate
 file operations, or five with `--pretty`, so rollback is best effort if a later
 operation fails.
 
