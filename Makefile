@@ -7,8 +7,8 @@ FSM_BIN ?= $(FSM_DIR)/fsm
 
 all: fslc
 
-COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c src/trace.c
-COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h include/trace.h
+COMPILER_SOURCES = src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c src/trace.c src/highlight.c
+COMPILER_HEADERS = include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h include/trace.h include/highlight.h
 
 fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
@@ -95,10 +95,19 @@ build/sanitize/test_visual: tests/unit/test_visual.c src/output.c $(COMPILER_HEA
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/unit/test_visual.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+build/test/test_highlight: src/highlight.c include/highlight.h tests/unit/test_highlight.c $(FSM_HEADERS) include/run.h
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude src/highlight.c tests/unit/test_highlight.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_highlight: src/highlight.c include/highlight.h tests/unit/test_highlight.c $(FSM_HEADERS) include/run.h
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/highlight.c tests/unit/test_highlight.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
+test: build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_highlight
 	@./build/sanitize/test_visual
 	@./build/sanitize/test_regex
 	@./build/sanitize/test_lexer
@@ -117,6 +126,7 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/legend.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/enums.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/trace.sh
+	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/highlight.sh
 
 check: test simulator-check
 

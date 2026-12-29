@@ -78,7 +78,8 @@ static int values(FILE *file, const SemanticProgram *program, const int64_t *v, 
  * their count cannot exceed the fixed maximum number of FSM transitions. */
 typedef struct {
     size_t from, to;
-    unsigned char letters[26];
+    size_t letters[26];
+    int executed;
 } TransitionGroup;
 
 typedef struct {
@@ -121,7 +122,8 @@ static int html_text(FILE *file, const char *text, size_t length)
 
 /* Graph-level HTML labels are separate from FSM nodes and transitions. */
 static int write_legend(FILE *file, const SemanticProgram *program,
-                        const Fsm *fsm, const VisualState *states, int regex_only)
+                        const Fsm *fsm, const VisualState *states, int regex_only,
+                        const ExecutionStats *highlight)
 {
     const InputAnnotations *inputs = &program->inputs;
     unsigned char letters[26]; size_t count = 0, i, cols, longest = 0;
@@ -167,8 +169,25 @@ static int write_legend(FILE *file, const SemanticProgram *program,
     if (ordinary && fputs("<TD BGCOLOR=\"" COLOR_ORDINARY "\">Ordinary</TD>", file) == EOF) return 0;
     if (accepting && fputs("<TD BGCOLOR=\"" COLOR_ACCEPTING "\">Regex accepting: double border</TD>", file) == EOF) return 0;
     if (dead && fputs("<TD BGCOLOR=\"" COLOR_DEAD "\">Rejecting dead: dashed border</TD>", file) == EOF) return 0;
-    if (absorbing && fputs("<TD>Absorbing: heavy border</TD>", file) == EOF) return 0;
-    return fputs("</TR></TABLE></TD></TR>\n</TABLE>>];\n", file) != EOF;
+    if (absorbing && fputs(highlight ? "<TD>Absorbing: hexagonal shape</TD>" :
+                                       "<TD>Absorbing: heavy border</TD>", file) == EOF) return 0;
+    if (fputs("</TR></TABLE></TD></TR>\n", file) == EOF) return 0;
+    if (highlight) {
+        size_t visited = 0, used = 0;
+        for (i = 0; i < fsm->states.count; i++) if (highlight->visited[i]) visited++;
+        for (i = 0; i < fsm->transition_count; i++) if (highlight->transitions[i]) used++;
+        if (fputs("<TR><TD><B>Execution Summary</B></TD></TR>\n", file) == EOF) return 0;
+        if (!highlight->has_run) {
+            if (fputs("<TR><TD>No run provided</TD></TR>\n", file) == EOF) return 0;
+        } else {
+            double state_pct = fsm->states.count ? 100.0 * (double)visited / (double)fsm->states.count : 0.0;
+            double edge_pct = fsm->transition_count ? 100.0 * (double)used / (double)fsm->transition_count : 0.0;
+            if (fprintf(file, "<TR><TD>Inputs processed: %zu | States visited: %zu / %zu (%.1f%%) | Distinct transitions executed: %zu / %zu (%.1f%%) | Final state: %zu</TD></TR>\n",
+                        highlight->steps, visited, fsm->states.count, state_pct, used, fsm->transition_count, edge_pct, highlight->final_state) < 0 ||
+                fputs("<TR><TD>Visited: blue outline | Unvisited: gray outline | Final: gold outline | Executed: orange bold, xN count | Unexecuted: gray dashed</TD></TR>\n", file) == EOF) return 0;
+        }
+    }
+    return fputs("</TABLE>>];\n", file) != EOF;
 }
 
 /* Nonempty alphabets have at least one transition per reachable state, so
@@ -202,7 +221,7 @@ static void classify_states(const Fsm *fsm, VisualState *states, int regex_only)
 }
 
 static int write_pretty(FILE *file, const SemanticProgram *program,
-                        const Fsm *fsm, Token machine)
+                        const Fsm *fsm, Token machine, const ExecutionStats *highlight)
 {
     TransitionGroup groups[FSM_MAX_TRANSITIONS] = {{0}};
     VisualState states[FSM_MAX_TRANSITIONS + 1] = {{0}};
@@ -223,6 +242,7 @@ static int write_pretty(FILE *file, const SemanticProgram *program,
 #ifdef FSL_OUTPUT_TESTING
     /* Exercise cleanup of a partially written optional staging file. */
     if (getenv("FSL_TEST_FAIL_PRETTY_WRITE")) return 0;
+    if (highlight && getenv("FSL_TEST_FAIL_HIGHLIGHT_WRITE")) return 0;
 #endif
     for (i = 0; i < fsm->states.count; i++) {
         int dead = regex_only && !states[i].can_accept;
@@ -235,40 +255,60 @@ static int write_pretty(FILE *file, const SemanticProgram *program,
                 (states[i].absorbing && fputs(dead || states[i].accepting ? ", absorbing" : "absorbing", file) == EOF) ||
                 fputc(']', file) == EOF) return 0;
         }
+        if (highlight && highlight->has_run &&
+            fprintf(file, "\\n[%s%s]", highlight->visited[i] ? "visited" : "unvisited",
+                    i == highlight->final_state ? ", final" : "") < 0) return 0;
         if (fputc('"', file) == EOF) return 0;
         if (dead) {
             if (fputs(", fillcolor=\"" COLOR_DEAD "\", color=\"#991B1B\", style=\"rounded,filled,dashed\"", file) == EOF) return 0;
         } else if (states[i].accepting) {
             if (fputs(", fillcolor=\"" COLOR_ACCEPTING "\", color=\"#6B21A8\", peripheries=2", file) == EOF) return 0;
         } else if (i == 0 && fputs(", fillcolor=\"" COLOR_INITIAL "\", color=\"#166534\"", file) == EOF) return 0;
-        if (states[i].absorbing && fputs(", penwidth=2", file) == EOF) return 0;
+        if (states[i].absorbing &&
+            fputs(highlight ? ", shape=hexagon" : ", penwidth=2", file) == EOF) return 0;
+        if (highlight && highlight->has_run) {
+            if (!highlight->visited[i] && !dead && !states[i].accepting &&
+                fputs(", fillcolor=\"#F1F5F9\"", file) == EOF) return 0;
+            if (i == highlight->final_state) {
+                if (fputs(", color=\"#B45309\", penwidth=3", file) == EOF) return 0;
+            } else if (highlight->visited[i]) {
+                if (fputs(", color=\"#1D4ED8\", penwidth=2", file) == EOF) return 0;
+            } else if (fputs(", color=\"#94A3B8\"", file) == EOF) return 0;
+        }
         if (fputs("];\n", file) == EOF)
             return 0;
     }
     for (i = 0; i < fsm->transition_count; i++) {
         FsmTransition t = fsm->transitions[i];
+        int executed = highlight && highlight->has_run && highlight->transitions[i] != 0;
         for (j = 0; j < group_count; j++)
-            if (groups[j].from == t.from && groups[j].to == t.to) break;
+            if (groups[j].from == t.from && groups[j].to == t.to && groups[j].executed == executed) break;
         if (j == group_count) {
-            groups[j].from = t.from; groups[j].to = t.to; group_count++;
+            groups[j].from = t.from; groups[j].to = t.to; groups[j].executed = executed; group_count++;
         }
-        groups[j].letters[(size_t)(t.input - 'a')] = 1;
+        groups[j].letters[(size_t)(t.input - 'a')] = executed ? highlight->transitions[i] : 1;
     }
     for (i = 0; i < group_count; i++) {
         int first = 1;
         if (fprintf(file, "  %zu -> %zu [label=\"", groups[i].from, groups[i].to) < 0) return 0;
         for (letter = 0; letter < 26; letter++) if (groups[i].letters[letter]) {
             if ((!first && fputs(", ", file) == EOF) || fputc((int)('a' + letter), file) == EOF) return 0;
+            if (groups[i].executed && fprintf(file, " x%zu", groups[i].letters[letter]) < 0) return 0;
             first = 0;
         }
-        if (fputs("\"];\n", file) == EOF) return 0;
+        if (groups[i].executed) {
+            if (fputs("\", color=\"#C2410C\", fontcolor=\"#9A3412\", penwidth=2.5];\n", file) == EOF) return 0;
+        } else if (highlight && highlight->has_run) {
+            if (fputs("\", color=\"#94A3B8\", fontcolor=\"#64748B\", style=dashed];\n", file) == EOF) return 0;
+        } else if (fputs("\"];\n", file) == EOF) return 0;
     }
-    return fputs("  }\n", file) != EOF && write_legend(file, program, fsm, states, regex_only) &&
+    return fputs("  }\n", file) != EOF && write_legend(file, program, fsm, states, regex_only, highlight) &&
            fputs("}\n", file) != EOF && !ferror(file);
 }
 
 static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
-                      const Fsm *fsm, const RunResult *run, Token machine)
+                      const Fsm *fsm, const RunResult *run, Token machine,
+                      const ExecutionStats *highlight)
 {
     size_t i;
     if (kind == 0) {
@@ -284,7 +324,9 @@ static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
                 fputc('\n', file) == EOF) return 0;
         }
     } else if (kind == 4) {
-        return write_pretty(file, program, fsm, machine);
+        return write_pretty(file, program, fsm, machine, NULL);
+    } else if (kind == 5) {
+        return write_pretty(file, program, fsm, machine, highlight);
     } else {
         if (fputs("digraph fsm {\n", file) == EOF) return 0;
         for (i = 0; i < fsm->states.count; i++) {
@@ -312,17 +354,18 @@ static void cleanup(OutputFile *files, size_t count)
 
 int output_publish(const char *source_path, size_t source_length, const AstNode *tree,
                    const SemanticProgram *program, const Fsm *fsm,
-                   const RunResult *run, int pretty, OutputError *error)
+                   const RunResult *run, int pretty, const ExecutionStats *highlight, OutputError *error)
 {
-    static const char *const suffixes[] = {".fsm", ".inputs", ".map", ".dot", ".pretty.dot"};
-    OutputFile files[5] = {{0}};
-    size_t i, count = pretty ? 5 : 4;
+    static const char *const suffixes[] = {".fsm", ".inputs", ".map", ".dot", ".pretty.dot", ".highlight.dot"};
+    OutputFile files[6] = {{0}};
+    size_t i, count = 4 + (pretty ? 1 : 0) + (highlight ? 1 : 0);
     int rollback_failed = 0;
     error->message[0] = '\0';
     for (i = 0; i < count; i++) {
         FILE *file;
         int ok;
-        files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[i]);
+        size_t kind = i == 4 && !pretty ? 5 : i;
+        files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[kind]);
         if (!files[i].destination) { snprintf(error->message, sizeof(error->message), "out of memory building output paths"); goto rollback; }
         if (strcmp(files[i].destination, source_path) == 0) {
             snprintf(error->message, sizeof(error->message), "output path would overwrite the source file"); goto rollback;
@@ -330,7 +373,7 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
         file = temporary(files[i].destination, "fslc-stage", &files[i].staged);
         if (!file) { snprintf(error->message, sizeof(error->message), "cannot create output staging file"); goto rollback; }
         files[i].staged_exists = 1;
-        ok = write_file(file, i, program, fsm, run, tree->first_child->as.text);
+        ok = write_file(file, kind, program, fsm, run, tree->first_child->as.text, highlight);
         if (fclose(file) != 0) ok = 0;
         if (!ok) { snprintf(error->message, sizeof(error->message), "cannot write output staging file"); goto rollback; }
     }

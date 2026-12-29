@@ -70,6 +70,7 @@ base. For example, `machine shofar` produces:
 | `shofar.map` | Each generated state number followed by visible register values; interpret the simulator's final state here. |
 | `shofar.dot` | A Graphviz directed graph with state/value labels and one edge per FSM transition. |
 | `shofar.pretty.dot` | Optional `--pretty` visualization: transitions with the same source and destination share an alphabetically sorted label. |
+| `shofar.highlight.dot` | Optional `--highlight` visualization of the complete FSM with the actual run and per-transition frequencies. |
 
 `--pretty` adds a fifth file; the four required files are byte-for-byte the
 same as without `--pretty` under the same other options. It changes only the
@@ -157,6 +158,35 @@ Tracing does not show intermediate assignments inside a handler. A missing run
 is reported explicitly. A false assertion and an assertion evaluation error
 are labeled separately; either retains the preceding trace and prevents output
 publication. An observer output failure also stops compilation.
+
+### Execution highlighting
+
+`./fslc --highlight examples/desert.fsl` writes an additional
+`desert.highlight.dot`. Render it with:
+
+```sh
+dot -Tsvg examples/desert.highlight.dot -o desert-highlight.svg
+```
+
+It does not require `--pretty` or `--trace`. All four options can be combined
+in any order, for example:
+
+```sh
+./fslc --minimize --pretty --trace --highlight examples/shofar.fsl
+```
+
+The highlighted diagram retains every reachable state and transition. Orange
+solid edges display an `xN` count for each executed input; gray dashed edges
+show unexecuted inputs. A pair of states may have separate executed and
+unexecuted edges. State labels and outlines show visited, unvisited and final
+status while semantic fills and labels remain visible. Absorbing states use
+hexagonal nodes in the highlighted diagram. The summary reports
+state and transition coverage of this one execution, not source-code test
+coverage. An explicit empty run visits and ends at state 0; an absent run is
+identified without inventing a path. Other generated files are unchanged.
+For the supplied runs, Desert visits 6/6 states and 11/78 transitions;
+minimized Shofar visits 5/6 states and 7/18 transitions; Ma'asrot visits
+25/25 states and 24/100 transitions.
 
 ### Input descriptions in pretty diagrams
 
@@ -257,7 +287,7 @@ patterns. Expanded runs are held in memory. Register bounds are nonnegative
 integer literals, and arithmetic intermediates are checked signed 64-bit values;
 unary minus and regex escaping are not supported. General constant folding and
 source-level statement tracing are not implemented. Output replacement uses four separate
-file operations, or five with `--pretty`, so rollback is best effort if a later
+file operations, or up to six with both optional diagrams, so rollback is best effort if a later
 operation fails.
 
 ## Future development

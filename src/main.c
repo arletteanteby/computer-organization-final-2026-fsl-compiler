@@ -5,6 +5,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct { Trace *trace; ExecutionStats *stats; int trace_failed; } Observers;
+
+/* Both consumers observe the same simulation event without retaining it. */
+static int observe_run(void *context, const RunEvent *event)
+{
+    Observers *observers = context;
+    if (observers->stats && !execution_stats_observe(observers->stats, event)) return 0;
+    if (observers->trace && !trace_observe(observers->trace, event)) {
+        observers->trace_failed = 1; return 0;
+    }
+    return 1;
+}
+
 static char *load_source(FILE *file, size_t *length)
 {
     char *buffer = NULL;
@@ -36,7 +49,9 @@ int main(int argc, char **argv)
     FsmError fsm_error; RunError run_error; OutputError output_error;
     AstNode *tree; SemanticProgram program; Fsm fsm; RunResult run;
     Trace tracing;
-    int status = 1, minimize = 0, pretty = 0, trace = 0, options_done = 0, i;
+    ExecutionStats execution;
+    Observers observers = {0};
+    int status = 1, minimize = 0, pretty = 0, trace = 0, highlight = 0, options_done = 0, i;
     const char *path = NULL;
     for (i = 1; i < argc; i++) {
         if (!options_done && strcmp(argv[i], "--") == 0) {
@@ -50,6 +65,9 @@ int main(int argc, char **argv)
         } else if (!options_done && strcmp(argv[i], "--trace") == 0) {
             if (trace) { fprintf(stderr, "duplicate option: --trace\n"); goto usage; }
             trace = 1;
+        } else if (!options_done && strcmp(argv[i], "--highlight") == 0) {
+            if (highlight) { fprintf(stderr, "duplicate option: --highlight\n"); goto usage; }
+            highlight = 1;
         } else if (!options_done && argv[i][0] == '-') {
             fprintf(stderr, "unknown option: %s\n", argv[i]); goto usage;
         } else {
@@ -93,14 +111,17 @@ int main(int argc, char **argv)
     }
     if (minimize)
         fprintf(stderr, "combined FSM: %zu states, %zu transitions\n", fsm.states.count, fsm.transition_count);
-    if (trace) trace_init(&tracing, stderr, tree, &program, &fsm);
+    if (trace) { trace_init(&tracing, stderr, tree, &program, &fsm); observers.trace = &tracing; }
+    if (highlight) { execution_stats_init(&execution); observers.stats = &execution; }
     if (!run_evaluate_observed(tree, &program, &fsm, &run, &run_error,
-                               trace ? trace_observe : NULL, trace ? &tracing : NULL)) {
-        if (trace && run_error.kind == RUN_ERROR_OBSERVER)
-            run_error.message = "cannot write execution trace";
+                               trace || highlight ? observe_run : NULL,
+                               trace || highlight ? &observers : NULL)) {
+        if (run_error.kind == RUN_ERROR_OBSERVER)
+            run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
         fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message); goto fsm_done;
     }
-    if (!output_publish(path, length, tree, &program, &fsm, &run, pretty, &output_error))
+    if (!output_publish(path, length, tree, &program, &fsm, &run, pretty,
+                        highlight ? &execution : NULL, &output_error))
         fprintf(stderr, "%s: %s\n", path, output_error.message);
     else {
         if (output_error.message[0]) fprintf(stderr, "%s: warning: %s\n", path, output_error.message);
@@ -120,6 +141,6 @@ source_done:
     free(source);
     return status;
 usage:
-    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--trace] [--] source.fsl\n", argv[0]);
+    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--trace] [--highlight] [--] source.fsl\n", argv[0]);
     return 1;
 }

@@ -82,7 +82,7 @@ state/transition properties and the original examples' assertions. Scripts
 read the simulator's reported final state ID and look up the corresponding
 `.map` entry. Exact 100-transition acceptance and rejection above 100 are
 covered. Failure tests check that existing output files are preserved where
-rollback succeeds; four replacements (five with `--pretty`) cannot be atomic,
+rollback succeeds; four to six replacements cannot be atomic,
 and a failed restoration can retain a named backup.
 
 ## Verification status
@@ -155,3 +155,17 @@ false assertions, division/remainder by zero, checked overflow, a closed trace
 stream and a 10,000-step run. It checks source locations, earlier assertion
 counts and preservation of existing files after failures. Default and
 minimized Shofar traces are compared after every input.
+
+## Execution highlighting
+
+`tests/unit/test_highlight.c` covers collection, empty and absent runs, repeated
+counts and overflow. `tests/integration/highlight.sh` expands every highlighted
+edge against the generated FSM and independently checks counts, visited states,
+final state and coverage summary against the professor's simulator. It covers
+option permutations, trace compatibility, grouped letters with different counts,
+self-loops, nested repeats, 10,000 steps, semantic-state overlaps, empty and
+absent runs, failed assertions and six-file staging/rollback failures.
+Locally, `make check`, `make test-sanitize`, the sanitized highlighting
+integration suite and `make -C ../fsm test` passed; the simulator reported
+23 passing tests. Graphviz rendered all three examples and minimized Shofar.
+The fault-injection cases use the separate non-sanitized fault-test compiler.

@@ -251,8 +251,8 @@ false-assertion and observer failures without depending on diagnostic text.
 Assertion events distinguish a false result from an evaluation error. Observer
 failure stops a successful execution; if an assertion or evaluation has already
 failed, its original diagnostic takes precedence over an observer failure.
-A future observer could accumulate visited transitions for
-highlighting or counts, but none are stored by the current trace.
+The highlighting collector receives the same events when enabled; the trace
+formatter itself stores no counts.
 
 For U expanded inputs, T generated transitions and R visible registers, the
 existing simulation takes O(U·T) transition lookup time; tracing adds O(U·R)
@@ -265,8 +265,8 @@ changes, not intermediate assignments.
 ## Output generation
 
 `output.c` formats `.fsm` transitions, `.inputs` letters, `.map` visible values,
-and a `.dot` directed graph. When `--pretty` is selected it additionally writes
-`.pretty.dot`; the original four formats and their contents remain unchanged.
+and a `.dot` directed graph. `--pretty` adds `.pretty.dot`, and `--highlight`
+adds `.highlight.dot`; the original four formats and contents remain unchanged.
 Names use `machine NAME` in the source directory.
 For example, `example.fsl` declaring `machine desert` produces `desert.fsm`,
 `desert.inputs`, `desert.map` and `desert.dot` beside the source. The general
@@ -274,13 +274,40 @@ assignment example uses matching source and machine names; the FSL language
 description explicitly assigns the output base to the declared machine name.
 All semantic checks, BFS, run execution and assertions complete before output
 publication. The publisher writes each file to an exclusively created staging
-file, closes it, reserves or backs up destinations, and installs the four or
-five files together using the same rollback bookkeeping.
+file, closes it, reserves or backs up destinations, and installs the four to
+six requested files together using the same rollback bookkeeping.
 If an installation fails, it attempts rollback and reports retained recovery
 copies when restoration fails. Four separate replacements cannot be atomic as
-a group; the same limitation applies to five files. To avoid a possible source
+a group; the same limitation applies to five or six files. To avoid a possible source
 alias in portable C11, an existing output whose contents exactly equal the source is conservatively rejected, even if it
 is a distinct file.
+
+## Optional execution highlighting
+
+`--highlight` installs a bounded `ExecutionStats` observer beside the optional
+trace observer. The dispatcher invokes each enabled consumer for the same run
+events. `RUN_START` records whether a run exists and visits state 0 when it
+does; `RUN_STEP` increments the indexed transition count and marks both state
+IDs visited; `RUN_END` records the final state. Collection is O(1) per step and
+uses fixed O(S + T) bounded storage (at most `FSM_MAX_TRANSITIONS + 1` states
+and `FSM_MAX_TRANSITIONS` transitions). Counters are checked before increment.
+The caller owns this stack value, with no allocations or execution history.
+A failed run or assertion never reaches publication.
+
+The existing pretty writer consumes these statistics when producing the extra
+`.highlight.dot` file. It groups transitions by source, destination and
+executed status, sorting letters and printing an individual `xN` count for
+each executed letter. Semantic fills and labels remain; execution labels and
+outlines show visited, unvisited and final status, with the final outline taking
+precedence. In highlighted diagrams absorbing states use a hexagonal shape,
+which stays distinct from visited or final outlines and combines with the
+double border of an accepting state or dashed border of a rejecting dead state.
+The existing pretty diagram retains its heavy-border convention. The execution
+summary computes distinct-state and transition
+coverage; an empty alphabet has 0.0% transition coverage. Missing runs are
+reported without assigning visitation or a final state. Grouping remains
+O(T² + 26T) time and O(26T) bounded temporary space. Four required files and
+an optional `.pretty.dot` remain byte-identical with or without highlighting.
 
 ## Optional pretty Graphviz output
 
@@ -414,7 +441,7 @@ successful output.
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
 | Run expansion and simulation | O(P + B + Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; transition lookup is linear in `T`. |
-| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four or five replacements and possible rollback are separate operations; optional pretty grouping adds O(26K + T² + 26G) work and O(26K) fixed stack space (see above). |
+| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four to six replacements and possible rollback are separate operations; optional pretty grouping adds O(26K + T² + 26G) work and O(26K) fixed stack space (see above). |
 
 ## Design decisions and tradeoffs
 

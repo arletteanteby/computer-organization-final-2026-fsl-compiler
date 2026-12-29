@@ -22,7 +22,7 @@ design changes require discussion before implementation.
 | Completed | 10. Standalone `++` and `--` using the same normalization path, with wraparound tests. |
 | Completed | 11. `*`, `/`, `%` and their compound forms, checked evaluation and combined-extension regression tests. General constant folding was discussed separately and remains **Planned**, not implemented. |
 | Completed | Optional individual-regex DFA minimization using Moore refinement, with equivalence and simulator tests. |
-| Completed | Optional static `--pretty` Graphviz output groups labels, classifies absorbing states and single-matcher regex acceptance/dead states, and displays optional input-comment descriptions and a style key without changing the FSM. Actual-run highlighting remains optional future work. |
+| Completed | Optional static `--pretty` Graphviz output groups labels, classifies absorbing states and single-matcher regex acceptance/dead states, and displays optional input-comment descriptions and a style key without changing the FSM. Actual-run highlighting is implemented as a separate option. |
 | Completed in part | 12. Three original examples and local simulator checks are present. Ada, final review, publication and presentation remain below. |
 
 ## Remaining submission requirements
@@ -57,9 +57,9 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 
 | Status and idea | Purpose, proposed behavior and modules | Data, dependencies, edge cases and tests | Tradeoff and educational value |
 |---|---|---|---|
-| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting and statement tracing remain separate optional features. |
-| Optional — Graphviz path highlighting | Mark edges traversed by the actual run while retaining the full reachable graph; extend `run.c` and `output.c`. | Depends on tracking actual transitions, including repeated edges; own and free the path or edge counts. Check empty runs, cycles and DOT escaping; render and compare graphs. | Medium; visually engaging but a single highlighted edge can hide how often it was used. |
-| Optional — transition frequencies | Count how often each transition occurs in the actual run and optionally show counts in a visualization or trace. | Extend run recording and output; define ownership and handle repeated edges, empty runs and count overflow. Compare counts with known input sequences. | Builds on run tracking; useful for demonstrations, but adds storage and display choices. |
+| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting is a separate implemented option; statement tracing remains optional. |
+| Completed — Graphviz path highlighting | `--highlight` shows the actual run while retaining the complete FSM. | A bounded observer counts transitions and visits; optional output is staged with existing files. | Grouped edges distinguish executed letters and individual frequencies. |
+| Completed — transition frequencies | The highlighting collector counts each executed FSM transition. | Counts appear in highlighted labels and contribute to run coverage. | Source-level tracing remains a separate optional feature. |
 | Optional — source-level tracing | Explain executed source statements and selected branches, not BFS exploration; extend evaluator, AST metadata and run reporting. | Depends on preserving source spans through normalization and mapping each actual step to statements. Test nested conditions, short-circuiting, shorthand and revisits. Trace storage needs explicit lifetime. | High effort; strong presentation value, but instrumentation can complicate a readable evaluator. |
 | Optional — reachability assertions | Check a property across all reachable configurations and provide a shortest input witness using existing BFS parent links. Syntax and failure semantics are undecided; extend lexer/parser, semantics and FSM analysis. | Separate exploration witnesses from the actual run; reconstruct paths via parent IDs and free buffers. Test initial-state failures, cycles, multiple witnesses and match progress. | High effort; demonstrates BFS and verification, but adds language and reporting complexity. |
 | Optional — `else if` | Express condition chains, potentially lowering to nested conditionals in parser/AST. Exact grammar and source locations need review. | Preserve evaluation order and diagnostic locations; check nested else association, multiline input and short-circuit behavior. Own any new AST nodes under existing tree rules. | Low–medium effort; readable programs, modest algorithmic novelty. |
@@ -165,12 +165,10 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 
 ## Suggested optional implementation order
 
-After required submission verification, a possible sequence is: (1) Graphviz
-highlighting using run observer events; (2) transition frequencies if tracking
-the run proves useful; (3) safe constant folding as a
-small compiler optimization; (4) `else if` for syntax practice; (5) source
-tracing or reachability assertions for deeper compiler/BFS work; and (6)
-`switch` or performance restructuring only if a
+After required submission verification, a possible sequence is: (1) safe
+constant folding; (2) `else if` for syntax practice; (3) source tracing or
+reachability assertions for deeper compiler/BFS work; and (4) `switch` or
+performance restructuring only if a
 specific use case justifies their complexity. This order is **optional** and
 not a commitment to implement any feature. Define syntax, ownership, tests and
 regression risks before selecting one.
