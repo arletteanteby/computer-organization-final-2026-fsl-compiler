@@ -321,3 +321,33 @@ operation fails.
 
 See [roadmap](docs/ROADMAP.md) for submission work, open questions, and optional
 language and performance ideas.
+
+## Diagnostics
+
+Fatal errors are reported on standard error with a category, source location
+and, when available, a source line and caret. For example:
+
+```text
+example.fsl:4:14: evaluation error: division by zero
+
+  4 | on b { x = 5 / x }
+    |              ^
+  Shortest failing input: "ab"
+  Failing handler: b
+  x = 0
+```
+
+Columns count source bytes, with CRLF treated as one logical newline; a standalone
+carriage return remains horizontal whitespace. Tabs in excerpts expand to
+eight-column stops.
+Long lines are clipped around the error. Invalid locations omit the excerpt.
+A handler failure reports a shortest input discovered by BFS, including the
+letter that triggered the error, and visible values at the failure point.
+Earlier assignments and match updates are already reflected in those values.
+Verification evaluation errors instead show a shortest path to the failing
+configuration; final assertion errors identify the actual run. Runs of at most
+64 inputs are shown in full; longer runs show the first and last 32 inputs
+and the exact total. This only limits diagnostic display. Allocation failures
+while preparing temporary output paths are classified separately from output
+filesystem errors. Diagnostic context is best effort: allocation failure cannot replace the primary error.
+Compilation stops at the first fatal error before publishing outputs.

@@ -110,6 +110,8 @@ static void failures_and_store(void)
     int64_t value[1];
     CHECK(!generate("machine m\nreg x : 0..2 = 0\non a { x = 9223372036854775807 + 1 }\n", &fsm, &error));
     CHECK(strcmp(error.message, "integer overflow in addition") == 0 && error.line == 3);
+    CHECK(error.category == DIAG_EVALUATION && error.has_witness && error.witness_length == 1 && error.witness[0] == 'a');
+    fsm_error_free(&error);
     state_store_init(&store, 1);
     for (i = 0; i < 40; i++) {
         value[0] = (int64_t)i;

@@ -10,7 +10,7 @@ typedef struct { size_t start, end; } Fragment;
 typedef struct {
     const char *text; size_t length, pos, error_pos;
     NfaState *states; size_t count, capacity;
-    const char *error; unsigned char alphabet[26];
+    const char *error; unsigned char alphabet[26]; int memory_error;
 } Parser;
 
 static void fail(Parser *p, const char *message)
@@ -27,7 +27,7 @@ static size_t state(Parser *p)
         capacity = p->capacity ? p->capacity * 2 : 16;
         if (capacity > SIZE_MAX / sizeof(*grown) ||
             !(grown = realloc(p->states, capacity * sizeof(*grown)))) {
-            fail(p, "out of memory compiling pattern"); return 0;
+            p->memory_error = 1; fail(p, "out of memory compiling pattern"); return 0;
         }
         p->states = grown; p->capacity = capacity;
     }
@@ -126,12 +126,12 @@ void regex_free(Regex *regex)
     free(regex->transitions); free(regex->accepting); memset(regex, 0, sizeof(*regex));
 }
 
-int regex_compile(const char *pattern, size_t length, Regex *result,
-                  size_t *offset, const char **message)
+int regex_compile_detailed(const char *pattern, size_t length, Regex *result,
+                           size_t *offset, const char **message, int *memory_error)
 {
     Parser p = {0}; Fragment f; unsigned char **sets = NULL, *next = NULL;
     size_t count = 0, capacity = 0, i, j, k; unsigned e; int letter;
-    memset(result, 0, sizeof(*result)); *offset = 0; *message = NULL;
+    memset(result, 0, sizeof(*result)); *offset = 0; *message = NULL; *memory_error = 0;
     p.text = pattern; p.length = length; f = alternate(&p);
     if (!p.error && p.pos != length) fail(&p, "unexpected character in pattern");
     if (p.error) goto failure;
@@ -177,9 +177,16 @@ int regex_compile(const char *pattern, size_t length, Regex *result,
     for (i = 0; i < count; i++) free(sets[i]);
     free(sets); free(p.states); return 1;
 memory:
-    fail(&p, "out of memory compiling pattern");
+    p.memory_error = 1; fail(&p, "out of memory compiling pattern");
 failure:
-    *offset = p.error_pos; *message = p.error;
+    *offset = p.error_pos; *message = p.error; *memory_error = p.memory_error;
     free(next); for (i = 0; i < count; i++) free(sets[i]);
     free(sets); free(p.states); regex_free(result); return 0;
+}
+
+int regex_compile(const char *pattern, size_t length, Regex *result,
+                  size_t *offset, const char **message)
+{
+    int memory_error;
+    return regex_compile_detailed(pattern, length, result, offset, message, &memory_error);
 }

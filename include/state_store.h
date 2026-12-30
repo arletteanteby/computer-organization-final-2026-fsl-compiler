@@ -15,6 +15,12 @@ typedef struct {
     size_t count, capacity, value_count;
 } StateStore;
 
+/* Caller frees letters. Append is zero or one triggering letter. */
+int state_store_witness(const StateStore *store, size_t state, char append,
+                        char **letters, size_t *length);
+#ifdef FSL_VERIFICATION_TESTING
+void verification_test_fail_next_allocation(void);
+#endif
 void state_store_init(StateStore *store, size_t value_count);
 void state_store_free(StateStore *store);
 /* Finds a matching state or copies values into a new one. IDs remain stable;

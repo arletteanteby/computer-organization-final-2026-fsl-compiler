@@ -50,7 +50,7 @@ static void require_item_gap(Parser *p, size_t previous_end)
 static AstNode *node(Parser *p, AstKind kind, Token token)
 {
     AstNode *n = calloc(1, sizeof(*n));
-    if (!n) { fail(p, "out of memory while building syntax tree"); return NULL; }
+    if (!n) { if (!p->failed) p->error->category = DIAG_MEMORY; fail(p, "out of memory while building syntax tree"); return NULL; }
     n->kind = kind;
     if (kind == AST_UNARY || kind == AST_BINARY) n->as.op = token;
     else if (kind == AST_NAME || kind == AST_NUMBER || kind == AST_BOOLEAN ||
@@ -286,7 +286,7 @@ int parse_program(const TokenList *tokens, AstNode **root, ParseError *error)
     Token start;
     int phase = 0;
     *root = NULL;
-    error->message = NULL; error->offset = 0; error->line = error->column = 1;
+    error->message = NULL; error->offset = 0; error->line = error->column = 1; error->category = DIAG_SYNTAX;
     newlines(&p);
     start = expect(&p, TOK_MACHINE, "expected 'machine' as the first declaration");
     program = node(&p, AST_PROGRAM, start);

@@ -2,6 +2,7 @@
 #define FSL_LEXER_H
 
 #include <stddef.h>
+#include "diagnostics.h"
 
 typedef enum {
     TOK_EOF, TOK_NEWLINE, TOK_IDENTIFIER, TOK_NUMBER, TOK_STRING, TOK_PATTERN,
@@ -39,6 +40,7 @@ typedef struct {
 typedef struct {
     size_t offset, line, column;
     const char *message; /* Static text; no allocation to free. */
+    DiagnosticCategory category;
 } LexError;
 
 /* Source is borrowed and need not be NUL-terminated. On failure, the partial

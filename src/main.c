@@ -3,6 +3,7 @@
 #include "trace.h"
 #include "verification.h"
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,12 +38,47 @@ static void report_counterexample(const SemanticProgram *program, const Fsm *fsm
     free(letters);
 }
 
-static char *load_source(FILE *file, size_t *length)
+static void report_values(const SemanticProgram *program, const int64_t *values)
+{
+    size_t i;
+    if (!values) return;
+    for (i = 0; i < program->count; i++) {
+        Token name = program->registers[i].name;
+        fputs("  ", stderr); fwrite(program->source + name.offset, 1, name.length, stderr);
+        fputs(" = ", stderr); (void)output_write_value(stderr, program, i, values[i]); fputc('\n', stderr);
+    }
+}
+
+static void report_path(const char *label, const char *letters, size_t length)
+{
+    fprintf(stderr, "  %s: \"", label);
+    if (length) fwrite(letters, 1, length, stderr);
+    fputs("\"\n", stderr);
+}
+
+enum { ACTUAL_RUN_DISPLAY_LIMIT = 64 };
+
+/* Borrow the expanded run; keep complete shortest witnesses on report_path. */
+static void report_actual_run(const char *letters, size_t length)
+{
+    const size_t half = ACTUAL_RUN_DISPLAY_LIMIT / 2;
+    if (length <= ACTUAL_RUN_DISPLAY_LIMIT) {
+        report_path("Actual run", letters, length);
+        return;
+    }
+    fputs("  Actual run: \"", stderr);
+    fwrite(letters, 1, half, stderr);
+    fputs("...", stderr);
+    fwrite(letters + (length - half), 1, half, stderr);
+    fprintf(stderr, "\"\n  Total inputs: %zu\n", length);
+}
+
+static char *load_source(FILE *file, size_t *length, DiagnosticCategory *category)
 {
     char *buffer = NULL;
     size_t capacity = 0;
     int c;
-    *length = 0;
+    *length = 0; *category = DIAG_MEMORY;
     while ((c = fgetc(file)) != EOF) {
         if (*length == capacity) {
             size_t next;
@@ -55,7 +91,7 @@ static char *load_source(FILE *file, size_t *length)
         }
         buffer[(*length)++] = (char)c;
     }
-    if (ferror(file)) { free(buffer); return NULL; }
+    if (ferror(file)) { *category = DIAG_FILE; free(buffer); return NULL; }
     if (!buffer) buffer = malloc(1);
     return buffer;
 }
@@ -72,6 +108,8 @@ int main(int argc, char **argv)
     Observers observers = {0};
     int status = 1, minimize = 0, pretty = 0, trace = 0, highlight = 0, options_done = 0, i;
     const char *path = NULL;
+    DiagnosticCategory load_category;
+    int close_error;
     for (i = 1; i < argc; i++) {
         if (!options_done && strcmp(argv[i], "--") == 0) {
             options_done = 1;
@@ -96,19 +134,25 @@ int main(int argc, char **argv)
     }
     if (!path) goto usage;
     file = fopen(path, "rb");
-    if (!file) { perror(path); return 1; }
-    source = load_source(file, &length);
-    if (fclose(file) != 0 || !source) { fprintf(stderr, "%s: cannot read source\n", path); free(source); return 1; }
+    if (!file) { diagnostic_render(stderr, path, NULL, 0, 0, 0, DIAG_FILE, strerror(errno)); return 1; }
+    source = load_source(file, &length, &load_category);
+    close_error = fclose(file) != 0;
+    if (close_error) load_category = DIAG_FILE;
+    if (close_error || !source) {
+        diagnostic_render(stderr, path, NULL, 0, 0, 0, load_category,
+                          load_category == DIAG_MEMORY ? "out of memory while reading source" : "cannot read source");
+        free(source); return 1;
+    }
     if (!lex_source(source, length, &tokens, &lex)) {
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, lex.line, lex.column, lex.message); goto source_done;
+        diagnostic_render(stderr, path, source, length, lex.line, lex.column, lex.category, lex.message); goto source_done;
     }
     inputs = tokens.inputs;
     if (!parse_program(&tokens, &tree, &parse)) {
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, parse.line, parse.column, parse.message); goto tokens_done;
+        diagnostic_render(stderr, path, source, length, parse.line, parse.column, parse.category, parse.message); goto tokens_done;
     }
     token_list_free(&tokens);
     if (!semantic_analyze_with_options(tree, source, &program, &semantic, minimize)) {
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, semantic.line, semantic.column, semantic.message); goto tree_done;
+        diagnostic_render(stderr, path, source, length, semantic.line, semantic.column, semantic.category, semantic.message); goto tree_done;
     }
     program.inputs = inputs;
     if (minimize) {
@@ -126,7 +170,13 @@ int main(int argc, char **argv)
         }
     }
     if (!fsm_generate(&program, tree, &fsm, &fsm_error)) {
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, fsm_error.line, fsm_error.column, fsm_error.message); goto semantic_done;
+        diagnostic_render(stderr, path, source, length, fsm_error.line, fsm_error.column, fsm_error.category, fsm_error.message);
+        if (fsm_error.category == DIAG_EVALUATION) {
+            if (fsm_error.has_witness) report_path("Shortest failing input", fsm_error.witness, fsm_error.witness_length);
+            fprintf(stderr, "  Failing handler: %c\n", fsm_error.handler);
+            report_values(&program, fsm_error.values);
+        }
+        fsm_error_free(&fsm_error); goto semantic_done;
     }
     if (minimize)
         fprintf(stderr, "combined FSM: %zu states, %zu transitions\n", fsm.states.count, fsm.transition_count);
@@ -140,13 +190,30 @@ int main(int argc, char **argv)
                 run_error.kind = RUN_ERROR_MEMORY; run_error.message = "out of memory while building verification witness";
             } else run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
         }
-        fprintf(stderr, "%s:%zu:%zu: %s\n", path, run_error.line, run_error.column, run_error.message);
+        {
+            DiagnosticCategory category = run_error.kind == RUN_ERROR_MEMORY ? DIAG_MEMORY :
+                run_error.kind == RUN_ERROR_EVALUATION ? DIAG_EVALUATION :
+                run_error.kind == RUN_ERROR_ASSERTION ? DIAG_ASSERTION :
+                run_error.kind == RUN_ERROR_VERIFICATION ? DIAG_VERIFICATION : DIAG_RUN;
+            diagnostic_render(stderr, path, source, length, run_error.line, run_error.column, category, run_error.message);
+        }
         if (run_error.has_counterexample) report_counterexample(&program, &fsm, run_error.counterexample_state);
+        if (run_error.has_actual_run) report_actual_run(run_error.actual_run, run_error.actual_run_length);
+        if (run_error.has_evaluation_state) {
+            if (run_error.evaluation_is_verification) {
+                char *letters; size_t n;
+                if (state_store_witness(&fsm.states, run_error.evaluation_state, 0, &letters, &n)) {
+                    report_path("Shortest path to failing configuration", letters, n); free(letters);
+                }
+            }
+            report_values(&program, fsm.states.states[run_error.evaluation_state].values);
+        }
+        run_error_free(&run_error);
         goto fsm_done;
     }
     if (!output_publish(path, length, tree, &program, &fsm, &run, pretty,
                         highlight ? &execution : NULL, &output_error))
-        fprintf(stderr, "%s: %s\n", path, output_error.message);
+        diagnostic_render(stderr, path, NULL, 0, 0, 0, output_error.category, output_error.message);
     else {
         if (output_error.message[0]) fprintf(stderr, "%s: warning: %s\n", path, output_error.message);
         status = 0;

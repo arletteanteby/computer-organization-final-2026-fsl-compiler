@@ -21,6 +21,12 @@ void fsm_free(Fsm *fsm)
     memset(fsm, 0, sizeof(*fsm));
 }
 
+void fsm_error_free(FsmError *error)
+{
+    free(error->witness); free(error->values);
+    error->witness = NULL; error->values = NULL;
+}
+
 int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                  Fsm *result, FsmError *error)
 {
@@ -29,7 +35,8 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
     size_t state, id, i, j, value_count;
     int added;
     memset(result, 0, sizeof(*result));
-    error->line = error->column = 1; error->message = NULL;
+    memset(error, 0, sizeof(*error));
+    error->category = DIAG_FSM;
     if (program->matcher_count > SIZE_MAX - program->count) goto memory_error;
     /* Visible registers come first; hidden DFA IDs make matcher progress
      * part of state equality even when visible match values are the same. */
@@ -73,7 +80,12 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                 }
             }
             if (!evaluate_handler(program, updated, letter, next, &eval)) {
-                error->line = eval.line; error->column = eval.column; error->message = eval.message; goto fail;
+                error->line = eval.line; error->column = eval.column; error->message = eval.message;
+                error->category = DIAG_EVALUATION; error->handler = letter;
+                error->has_witness = state_store_witness(&result->states, state, letter,
+                                                         &error->witness, &error->witness_length);
+                error->values = next; next = NULL;
+                goto fail;
             }
             if (program->matcher_count)
                 memcpy(next + program->count, updated + program->count, program->matcher_count * sizeof(*next));
@@ -85,7 +97,7 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
     return 1;
 
 memory_error:
-    error->message = "out of memory while generating states";
+    error->category = DIAG_MEMORY; error->message = "out of memory while generating states";
 fail:
     free(initial); free(next); free(updated); fsm_free(result); return 0;
 }

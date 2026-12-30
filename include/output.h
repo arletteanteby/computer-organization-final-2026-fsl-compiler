@@ -4,7 +4,7 @@
 #include "run.h"
 #include "highlight.h"
 
-typedef struct { char message[1024]; } OutputError;
+typedef struct { char message[1024]; DiagnosticCategory category; } OutputError;
 
 /* Write one visible register value using the map/DOT representation. */
 int output_write_value(FILE *file, const SemanticProgram *program, size_t index, int64_t value);

@@ -90,7 +90,7 @@ static void positions_and_growth(void)
     const char *source = "  # comment\r\n\treg _n2 : 0..3\n";
     TokenList tokens; LexError error;
     CHECK(lex_source(source, strlen(source), &tokens, &error));
-    CHECK(tokens.items[0].kind == TOK_NEWLINE && tokens.items[0].line == 1 && tokens.items[0].column == 13);
+    CHECK(tokens.items[0].kind == TOK_NEWLINE && tokens.items[0].line == 1 && tokens.items[0].column == 12);
     CHECK(tokens.items[1].kind == TOK_REG && tokens.items[1].line == 2 && tokens.items[1].column == 2);
     CHECK(tokens.items[2].kind == TOK_IDENTIFIER && tokens.items[2].offset == 18 && tokens.items[2].column == 6);
     CHECK(tokens.items[tokens.count - 1].kind == TOK_EOF && tokens.items[tokens.count - 1].line == 3);
@@ -103,6 +103,21 @@ static void positions_and_growth(void)
         CHECK(tokens.count == 101 && tokens.capacity >= 101);
         token_list_free(&tokens);
     }
+}
+
+static void newline_positions(void)
+{
+    const char *source = "verify\r\n\nverify\nverify\r";
+    TokenList tokens; LexError error;
+    CHECK(lex_source(source, strlen(source), &tokens, &error));
+    CHECK(tokens.items[1].kind == TOK_NEWLINE && tokens.items[1].offset == 7 &&
+          tokens.items[1].line == 1 && tokens.items[1].column == 7);
+    CHECK(tokens.items[2].kind == TOK_NEWLINE && tokens.items[2].offset == 8 &&
+          tokens.items[2].line == 2 && tokens.items[2].column == 1);
+    CHECK(tokens.items[3].offset == 9 && tokens.items[3].line == 3 && tokens.items[3].column == 1);
+    CHECK(tokens.items[6].kind == TOK_EOF && tokens.items[6].offset == strlen(source) &&
+          tokens.items[6].line == 4 && tokens.items[6].column == 8);
+    token_list_free(&tokens);
 }
 
 static void expect_error(const char *source, const char *message, size_t line, size_t column)
@@ -173,7 +188,7 @@ static void input_annotations(void)
 
 int main(void)
 {
-    turnstile(); operators_and_keywords(); positions_and_growth(); compound_tokens(); arithmetic_tokens(); errors(); input_annotations();
+    turnstile(); operators_and_keywords(); positions_and_growth(); newline_positions(); compound_tokens(); arithmetic_tokens(); errors(); input_annotations();
     if (failures) { fprintf(stderr, "%d lexer test group(s) failed\n", failures); return 1; }
     puts("PASS: lexer unit tests");
     return 0;

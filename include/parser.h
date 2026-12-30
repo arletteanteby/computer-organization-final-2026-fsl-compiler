@@ -6,6 +6,7 @@
 typedef struct {
     size_t offset, line, column;
     const char *message; /* Static text, not owned by the caller. */
+    DiagnosticCategory category;
 } ParseError;
 
 /* On success the caller owns *root. On failure *root is NULL, all partial

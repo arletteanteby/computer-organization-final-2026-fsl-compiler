@@ -39,7 +39,7 @@ int main(void)
     CHECK(strcmp(error.message, "division by zero") == 0 && result.checked == 1);
     item = item->next_sibling;
     CHECK(!verification_check(item, &program, &fsm, &result, &error));
-    CHECK(strcmp(error.message, "division by zero") == 0 && result.state == 0);
+    CHECK(strcmp(error.message, "division by zero") == 0 && result.state == 1);
     fsm_free(&fsm); semantic_free(&program); ast_free(tree);
     puts("PASS: reachability verification unit tests"); return 0;
 }

@@ -79,6 +79,7 @@ static void observer_events(void)
     CHECK(!execute_observed(source, &run, &error, observe, &seen));
     CHECK(seen.starts == 1 && seen.steps == 3 && seen.ends == 1 && seen.passes == 1 &&
           seen.failures == 1 && seen.completes == 0 && error.line == 4);
+    run_error_free(&error);
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_STEP;
     CHECK(!execute_observed(source, &run, &error, observe, &seen));
     CHECK(seen.steps == 1 && seen.ends == 0 && error.kind == RUN_ERROR_OBSERVER && strcmp(error.message, "execution observer failed") == 0);
@@ -95,16 +96,19 @@ static void observer_events(void)
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_ASSERTION;
     CHECK(!execute_observed("machine m\nrun \"a\"\nassert final false\n", &run, &error, observe, &seen));
     CHECK(error.kind == RUN_ERROR_ASSERTION && error.line == 3 && seen.failures == 1);
+    run_error_free(&error);
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = -1;
     CHECK(!execute_observed("machine m\nreg x : 0..5 = 0\nrun \"a\"\nassert final true\nassert final 10 / x == 2\nassert final false\n", &run, &error, observe, &seen));
     CHECK(error.kind == RUN_ERROR_EVALUATION && error.line == 5 && error.column == 17 &&
           strcmp(error.message, "division by zero") == 0 && seen.passes == 1 && seen.evaluations == 1 && seen.failures == 0);
+    run_error_free(&error);
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_ASSERTION;
     CHECK(!execute_observed("machine m\nreg x : 0..5 = 0\nrun \"a\"\nassert final 10 / x == 2\n", &run, &error, observe, &seen));
     CHECK(error.kind == RUN_ERROR_EVALUATION && error.line == 4 && seen.evaluations == 1);
+    run_error_free(&error);
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_VERIFICATION;
     CHECK(!execute_observed("machine m\nverify always false\n", &run, &error, observe, &seen));
-    CHECK(error.kind == RUN_ERROR_ASSERTION && error.has_counterexample && error.counterexample_state == 0);
+    CHECK(error.kind == RUN_ERROR_VERIFICATION && error.has_counterexample && error.counterexample_state == 0);
     memset(&seen, 0, sizeof(seen)); seen.stop_kind = RUN_VERIFICATION;
     CHECK(!execute_observed("machine m\nreg x : 0..1 = 0\non a { x = 1 }\nverify reachable x == 0 || 1 / (x - 1) > 0\n", &run, &error, observe, &seen));
     CHECK(error.kind == RUN_ERROR_EVALUATION && strcmp(error.message, "division by zero") == 0);

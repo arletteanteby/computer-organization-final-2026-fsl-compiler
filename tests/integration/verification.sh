@@ -31,10 +31,10 @@ test "$(grep -c '^Step ' "$tmp/checked.trace")" -eq 1
 # Witness allocation failure during successful detailed reporting aborts
 # publication and keeps the prior six outputs unchanged.
 if FSL_TEST_FAIL_WITNESS_ALLOC=1 "$FSLC_FAULT_BIN" --pretty --highlight --trace "$tmp/checked/test.fsl" 2> "$tmp/error"; then echo 'witness allocation failure accepted' >&2; exit 1; fi
-grep -F ':8:1: out of memory while building verification witness' "$tmp/error" >/dev/null
+grep -F ':8:1: memory allocation failure: out of memory while building verification witness' "$tmp/error" >/dev/null
 sed 's/^verify reachable/  verify reachable/' "$tmp/checked/test.fsl" > "$tmp/checked/indented.fsl"
 if FSL_TEST_FAIL_WITNESS_ALLOC=1 "$FSLC_FAULT_BIN" --trace "$tmp/checked/indented.fsl" 2> "$tmp/error"; then echo 'indented witness allocation failure accepted' >&2; exit 1; fi
-grep -F ':8:3: out of memory while building verification witness' "$tmp/error" >/dev/null
+grep -F ':8:3: memory allocation failure: out of memory while building verification witness' "$tmp/error" >/dev/null
 for ext in fsm inputs map dot pretty.dot highlight.dot; do cmp "$tmp/plain/verification.$ext" "$tmp/checked/verification.$ext"; done
 # Replay the witness with the simulator, then independently show every shorter
 # word over the three-letter alphabet does not reach its reported state.
@@ -150,7 +150,7 @@ for kind in reachable always; do
     case "$kind" in reachable) expr='x == 0 || 10 / (x - 1) > 0'; column=31;; always) expr='x != 0 && 10 / (x - 1) > 0'; column=28;; esac
     printf 'machine evaluation\nreg x : 0..1 = 0\non a { x = 1 }\nverify %s %s\n' "$kind" "$expr" > "$tmp/evaluation.fsl"
     if "$FSLC_BIN" "$tmp/evaluation.fsl" 2> "$tmp/error"; then echo 'state evaluation error ignored' >&2; exit 1; fi
-    grep -F ":4:$column: division by zero" "$tmp/error" >/dev/null
+    grep -F ":4:$column: evaluation error: division by zero" "$tmp/error" >/dev/null
 done
 # Short-circuit guards, named constants and enum comparisons are supported.
 cat > "$tmp/types.fsl" <<'FSL'
@@ -227,18 +227,18 @@ for source in 'verify reachable' 'verify reachable 2' 'verify always 3' 'assert 
 done
 printf 'machine bad\nassert final true\n' > "$tmp/bad.fsl"
 if "$FSLC_BIN" "$tmp/bad.fsl" 2> "$tmp/error"; then echo 'final assertion without run accepted' >&2; exit 1; fi
-grep -F ':2:1: assert final requires a run' "$tmp/error" >/dev/null
+grep -F ':2:1: semantic error: assert final requires a run' "$tmp/error" >/dev/null
 printf 'machine bad\nverify always 3\n' > "$tmp/bad.fsl"
 if "$FSLC_BIN" "$tmp/bad.fsl" 2> "$tmp/error"; then echo 'non-Boolean verification accepted' >&2; exit 1; fi
-grep -F ':2:1: verification must be Boolean' "$tmp/error" >/dev/null
+grep -F ':2:1: semantic error: verification must be Boolean' "$tmp/error" >/dev/null
 # Diagnostics identify the unexpected token, including its column.
 printf 'machine example\nverfy always true\n' > "$tmp/bad.fsl"
 if "$FSLC_BIN" "$tmp/bad.fsl" 2> "$tmp/error"; then echo 'misspelled verification accepted' >&2; exit 1; fi
-grep -F ':2:1: expected register, constant, match, handler, run, assertion, or verification' "$tmp/error" >/dev/null
+grep -F ':2:1: syntax error: expected register, constant, match, handler, run, assertion, or verification' "$tmp/error" >/dev/null
 for item in 'assert reachable true|2:8|expected '"'"'final'"'"' after '"'"'assert'"'"'' 'assert always true|2:8|expected '"'"'final'"'"' after '"'"'assert'"'"'' 'verify final true|2:8|expected '"'"'reachable'"'"' or '"'"'always'"'"' after '"'"'verify'"'"'' 'verify|2:7|expected '"'"'reachable'"'"' or '"'"'always'"'"' after '"'"'verify'"'"'' 'verify reachable|2:17|expected expression'; do
     source=${item%%|*}; rest=${item#*|}; location=${rest%%|*}; message=${rest#*|}
     printf 'machine bad\n%s\n' "$source" > "$tmp/bad.fsl"
     if "$FSLC_BIN" "$tmp/bad.fsl" 2> "$tmp/error"; then echo "accepted $source" >&2; exit 1; fi
-    grep -F ":$location: $message" "$tmp/error" >/dev/null
+    grep -F ":$location: syntax error: $message" "$tmp/error" >/dev/null
 done
 printf '%s\n' 'PASS: reachability verification, witnesses and simulator replay'

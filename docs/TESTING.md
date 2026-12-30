@@ -184,3 +184,26 @@ legacy syntax, parser locations, and the verification statement location when
 witness allocation fails. Tracing counts verification and final assertions
 separately.
 The integration script also runs with a sanitized compiler build.
+
+## Enhanced diagnostics
+
+`test_diagnostics` checks exact source and caret output, tab expansion, CRLF,
+EOF, absent locations and missing final newlines. `diagnostics.sh` checks BFS
+tie ordering, alternative and first-transition failures, partial assignments,
+match/enum/Boolean values, verification paths, actual runs, short circuiting,
+regex and arithmetic errors, output preservation and witness-allocation
+failure. Existing exact diagnostic checks retain their locations and messages
+with the added categories. Run the integration suite with a sanitized compiler
+using `FSLC_BIN="$(pwd)/build/sanitize/fslc" sh tests/integration/diagnostics.sh`;
+fault injection uses the separately built test compiler.
+
+The diagnostics integration suite compares complete LF and CRLF diagnostics
+for beginning, middle and end-of-line errors, EOF, empty and mixed lines, and
+checks standalone CR behavior. It checks actual-run display at 0, 3, 64 and 65
+inputs, a 100,064-input nested run with distinct ends, assertion evaluation
+errors and unchanged successful `.inputs` output. Lexer unit tests also check
+that original byte offsets survive CRLF. Compiler integration injects separate
+staging and backup path-allocation and creation failures, tests preservation
+and temporary cleanup, and checks primary-error priority on failed rollback.
+For sanitized fault injection, build `build/sanitize/fslc_fault` and set
+`FSLC_FAULT_BIN` to that binary when running `tests/integration/compiler.sh`.

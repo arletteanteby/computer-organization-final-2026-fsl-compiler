@@ -16,6 +16,9 @@ typedef struct {
  * is static text; offset identifies the offending byte in the pattern. */
 int regex_compile(const char *pattern, size_t length, Regex *result,
                   size_t *offset, const char **message);
+/* Detailed variant distinguishes resource exhaustion from malformed patterns. */
+int regex_compile_detailed(const char *pattern, size_t length, Regex *result,
+                           size_t *offset, const char **message, int *memory_error);
 /* Borrow original; caller owns a successful, distinct minimized result.
  * Failure leaves result empty and original unchanged. */
 int regex_minimize(const Regex *original, Regex *minimized);

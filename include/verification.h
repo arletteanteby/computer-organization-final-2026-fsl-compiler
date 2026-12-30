@@ -11,7 +11,8 @@ typedef struct {
 } VerificationResult;
 
 /* Borrows all inputs. A false property is a successful evaluation with
- * passed=0; a zero return reports the evaluator's original error. */
+ * passed=0; a zero return reports the evaluator's original error and sets
+ * result->state to the failing configuration. */
 int verification_check(const AstNode *statement, const SemanticProgram *program,
                        const Fsm *fsm, VerificationResult *result, EvalError *error);
 /* Allocate a shortest path of exactly *length bytes, or NULL for state 0.

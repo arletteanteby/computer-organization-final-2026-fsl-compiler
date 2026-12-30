@@ -157,7 +157,7 @@ for operation in division remainder overflow; do
     if "$FSLC_BIN" --pretty --minimize --trace "$tmp/evaluation.fsl" 2> "$tmp/evaluation.trace"; then echo "$operation unexpectedly succeeded" >&2; exit 1; fi
     grep -F 'Assertion evaluation error' "$tmp/evaluation.trace" >/dev/null
     grep -F 'Assertions passed before failure: 2' "$tmp/evaluation.trace" >/dev/null
-    grep -F ":6:$column: $diagnostic" "$tmp/evaluation.trace" >/dev/null
+    grep -F ":6:$column: evaluation error: $diagnostic" "$tmp/evaluation.trace" >/dev/null
     if grep -E '^Assertion failed at|^Assertions passed: ' "$tmp/evaluation.trace" >/dev/null; then echo 'evaluation error misclassified or later assertions executed' >&2; exit 1; fi
     for ext in fsm inputs map dot pretty.dot; do cmp "$tmp/saved.$ext" "$tmp/failed.$ext"; done
 done

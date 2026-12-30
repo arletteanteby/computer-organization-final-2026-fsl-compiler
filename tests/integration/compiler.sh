@@ -3,6 +3,7 @@ set -eu
 : "${FSM_DIR:=../fsm}"
 : "${FSM_BIN:=$FSM_DIR/fsm}"
 : "${FSLC_BIN:=./fslc}"
+: "${FSLC_FAULT_BIN:=./build/test/fslc_fault}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
@@ -246,7 +247,7 @@ for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; d
 for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; done
 
 # Fail the second installation after all four backups have been made.
-if FSL_TEST_FAIL_RENAME=6 ./build/test/fslc_fault "$tmp/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+if FSL_TEST_FAIL_RENAME=6 "$FSLC_FAULT_BIN" "$tmp/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
     echo 'expected installation failure' >&2; exit 1
 fi
 grep -F 'cannot install output file' "$tmp/error" >/dev/null
@@ -255,11 +256,48 @@ if find "$tmp" -name '*.fslc-stage.*' -o -name '*.fslc-backup.*' | grep . >/dev/
     echo 'unexpected staging or backup file' >&2; exit 1
 fi
 
+# Temporary path allocation and file creation failures are classified
+# independently, both during staging and after an earlier backup was made.
+for role in stage backup; do
+    for failure in alloc create; do
+        if test "$failure" = alloc; then
+            setting=FSL_TEST_TEMP_ALLOC; category='memory allocation failure';
+            message="out of memory building output $role path"
+            if test "$role" = stage; then message='out of memory building output staging path'; fi
+        else
+            setting=FSL_TEST_TEMP_CREATE; category='output error';
+            if test "$role" = stage; then message='cannot create output staging file'
+            else message='cannot create output backup'; fi
+        fi
+        if env "$setting=$role:2" "$FSLC_FAULT_BIN" "$tmp/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+            echo "expected temporary $role $failure failure" >&2; exit 1
+        fi
+        grep -F "$category: $message" "$tmp/error" >/dev/null
+        for ext in fsm inputs map dot; do cmp "$tmp/saved.$ext" "$tmp/turnstile.$ext"; done
+        if find "$tmp" -name '*.fslc-stage.*' -o -name '*.fslc-backup.*' | grep . >/dev/null; then
+            echo 'unexpected temporary after injected failure' >&2; exit 1
+        fi
+    done
+done
+
+# A secondary restore error must not replace the allocation failure.
+mkdir "$tmp/alloc-recovery"
+cp "$tmp/input.fsl" "$tmp/alloc-recovery/input.fsl"
+"$FSLC_BIN" "$tmp/alloc-recovery/input.fsl"
+cp "$tmp/alloc-recovery/turnstile.fsm" "$tmp/alloc-recovery/expected.fsm"
+if FSL_TEST_TEMP_ALLOC=backup:2 FSL_TEST_FAIL_RENAME=2 "$FSLC_FAULT_BIN" "$tmp/alloc-recovery/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+    echo 'expected allocation and rollback failure' >&2; exit 1
+fi
+grep -F 'memory allocation failure: out of memory building output backup path' "$tmp/error" >/dev/null
+grep -F 'recovery incomplete' "$tmp/error" >/dev/null
+cmp "$tmp/alloc-recovery/expected.fsm" "$tmp/alloc-recovery/turnstile.fsm.fslc-backup.0"
+rm "$tmp/alloc-recovery/turnstile.fsm.fslc-backup.0"
+
 # Failed restoration retains the original in a named recovery file.
 mkdir "$tmp/recovery"
 cp "$tmp/input.fsl" "$tmp/recovery/input.fsl"
 for ext in fsm inputs map dot; do cp "$tmp/saved.$ext" "$tmp/recovery/turnstile.$ext"; done
-if FSL_TEST_FAIL_RENAME=6,8 ./build/test/fslc_fault "$tmp/recovery/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+if FSL_TEST_FAIL_RENAME=6,8 "$FSLC_FAULT_BIN" "$tmp/recovery/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
     echo 'expected recovery failure' >&2; exit 1
 fi
 grep -F 'recovery copy retained at' "$tmp/error" >/dev/null

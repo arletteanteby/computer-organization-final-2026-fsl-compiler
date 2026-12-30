@@ -173,7 +173,7 @@ static int normalize_update(Check *c, AstNode *assignment)
     AstNode *read = calloc(1, sizeof(*read));
     if (!binary || !read) {
         free(binary); free(read);
-        return fail(c, assignment, "out of memory while normalizing assignment");
+        c->error->category = DIAG_MEMORY; return fail(c, assignment, "out of memory while normalizing assignment");
     }
     read->kind = AST_NAME; read->as.text = target->as.text;
     read->register_id = target->register_id; read->value_type = VALUE_INTEGER;
@@ -241,20 +241,20 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
     Check c = {source, program, error, 0, NULL, 0};
     memset(program, 0, sizeof(*program));
     program->source = source;
-    error->line = error->column = 1; error->message = NULL;
+    error->line = error->column = 1; error->message = NULL; error->category = DIAG_SEMANTIC;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_REGISTER || item->kind == AST_MATCH) capacity++;
         else if (item->kind == AST_CONST_DECL) constant_capacity++;
     if (capacity) {
         if (capacity > SIZE_MAX / sizeof(*program->registers) ||
             !(program->registers = calloc(capacity, sizeof(*program->registers)))) {
-            fail(&c, tree, "out of memory while storing registers"); return 0;
+            c.error->category = DIAG_MEMORY; fail(&c, tree, "out of memory while storing registers"); return 0;
         }
     }
     if (constant_capacity) {
         if (constant_capacity > SIZE_MAX / sizeof(*c.constants) ||
             !(c.constants = calloc(constant_capacity, sizeof(*c.constants)))) {
-            fail(&c, tree, "out of memory while storing constants");
+            c.error->category = DIAG_MEMORY; fail(&c, tree, "out of memory while storing constants");
             semantic_free(program); return 0;
         }
     }
@@ -282,20 +282,20 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             name->register_id = program->count - 1; name->value_type = r->type;
             if (r->readonly) {
                 Token pattern = name->next_sibling->as.text;
-                size_t offset; const char *message;
+                size_t offset; const char *message; int regex_memory;
                 r->high = 1;
                 r->matcher_index = program->matcher_count++;
-                if (!regex_compile(source + pattern.offset + 1, pattern.length - 2,
-                                   &r->matcher, &offset, &message)) {
+                if (!regex_compile_detailed(source + pattern.offset + 1, pattern.length - 2,
+                                   &r->matcher, &offset, &message, &regex_memory)) {
                     c.failed = 1;
                     error->line = pattern.line; error->column = pattern.column + 1 + offset;
-                    error->message = message; break;
+                    error->message = message; error->category = regex_memory ? DIAG_MEMORY : DIAG_REGEX; break;
                 }
                 r->original_matcher_count = r->matcher.count;
                 if (minimize) {
                     Regex smaller;
                     if (!regex_minimize(&r->matcher, &smaller)) {
-                        fail(&c, name->next_sibling, "out of memory while minimizing pattern");
+                        c.error->category = DIAG_MEMORY; fail(&c, name->next_sibling, "out of memory while minimizing pattern");
                         break;
                     }
                     regex_free(&r->matcher);
@@ -309,7 +309,7 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
                 for (member = domain->first_child; member; member = member->next_sibling) r->enum_count++;
                 if (r->enum_count > (size_t)INT64_MAX || r->enum_count > SIZE_MAX / sizeof(*r->enum_members) ||
                     !(r->enum_members = calloc(r->enum_count, sizeof(*r->enum_members)))) {
-                    fail(&c, domain, "out of memory while storing enum members"); break;
+                    c.error->category = DIAG_MEMORY; fail(&c, domain, "out of memory while storing enum members"); break;
                 }
                 i = 0;
                 for (member = domain->first_child; member && !c.failed; member = member->next_sibling) {
@@ -346,7 +346,7 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             if (!check_expr(&c, init)) break;
             if (!constant_expr(init)) { fail(&c, init, "constant value must not depend on a register"); break; }
             if (!evaluate_expression(init, source, NULL, &value, &e)) {
-                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message;
+                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message; error->category = DIAG_EVALUATION;
                 break;
             }
             constant = &c.constants[c.constant_count++];
@@ -365,7 +365,7 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             if (r->type == VALUE_ENUM && init->enum_domain != name->register_id) { fail(&c, init, "enum initializer has a different domain"); break; }
             if (!constant_expr(init)) { fail(&c, init, "initial value must not depend on a register"); break; }
             if (!evaluate_expression(init, source, NULL, &value, &e)) {
-                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message;
+                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message; error->category = DIAG_EVALUATION;
                 break;
             }
             if (value < r->low || value > r->high) { fail(&c, init, "initial value is outside register bounds"); break; }

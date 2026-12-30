@@ -71,6 +71,11 @@ void run_free(RunResult *result)
     memset(result, 0, sizeof(*result));
 }
 
+void run_error_free(RunError *error)
+{
+    free(error->actual_run); error->actual_run = NULL;
+}
+
 static int notify(RunObserver observer, void *context, const RunEvent *event, RunError *error)
 {
     if (!observer || observer(context, event)) return 1;
@@ -87,8 +92,11 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
     size_t position = 0, i, j;
     RunEvent event = {0};
     memset(result, 0, sizeof(*result));
-    error->line = error->column = 1; error->message = NULL; error->kind = RUN_ERROR_NONE;
+    error->line = error->column = 0; error->message = NULL; error->kind = RUN_ERROR_NONE;
     error->has_counterexample = 0; error->counterexample_state = 0;
+    error->has_evaluation_state = error->evaluation_is_verification = 0;
+    error->evaluation_state = 0; error->actual_run = NULL; error->actual_run_length = 0;
+    error->has_actual_run = 0;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) run = item;
     if (run) {
@@ -122,12 +130,14 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
             if (!verification_check(item, program, fsm, &verification, &eval)) {
                 error->kind = RUN_ERROR_EVALUATION;
                 error->line = eval.line; error->column = eval.column; error->message = eval.message;
+                error->has_evaluation_state = 1; error->evaluation_is_verification = 1;
+                error->evaluation_state = verification.state;
                 event.assertion_status = ASSERTION_EVALUATION_ERROR;
                 if (observer) (void)observer(context, &event);
                 goto fail;
             }
             if (!verification.passed) {
-                error->kind = RUN_ERROR_ASSERTION;
+                error->kind = RUN_ERROR_VERIFICATION;
                 error->line = item->as.location.line; error->column = item->as.location.column;
                 if (item->kind == AST_VERIFY_ALWAYS) {
                     error->message = "verify always failed";
@@ -147,6 +157,8 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
                                  fsm->states.states[result->final_state].values, &value, &eval)) {
             error->kind = RUN_ERROR_EVALUATION;
             error->line = eval.line; error->column = eval.column; error->message = eval.message;
+            error->has_evaluation_state = 1; error->evaluation_state = result->final_state;
+            error->has_actual_run = 1;
             event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_EVALUATION_ERROR;
             event.line = item->as.location.line; event.column = item->as.location.column;
             /* The evaluation error is primary even if its observer fails. */
@@ -156,6 +168,7 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
         if (!value) {
             error->line = item->as.location.line; error->column = item->as.location.column;
             error->kind = RUN_ERROR_ASSERTION; error->message = "final assertion is false";
+            error->has_actual_run = 1;
             event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_FALSE;
             event.line = error->line; event.column = error->column;
             /* Preserve the original failed-assertion diagnostic. */
@@ -170,6 +183,10 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
     if (!notify(observer, context, &event, error)) goto fail;
     return 1;
 fail:
+    if (error->has_actual_run) {
+        error->actual_run = result->inputs; error->actual_run_length = result->length;
+        result->inputs = NULL;
+    }
     run_free(result); return 0;
 }
 

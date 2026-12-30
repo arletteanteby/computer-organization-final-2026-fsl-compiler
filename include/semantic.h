@@ -31,6 +31,7 @@ typedef struct {
 typedef struct {
     size_t line, column;
     const char *message; /* Static text. */
+    DiagnosticCategory category;
 } SemanticError;
 
 /* Borrows source and tree; tree nodes receive types and numeric IDs.

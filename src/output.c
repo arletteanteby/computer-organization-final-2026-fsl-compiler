@@ -6,6 +6,7 @@
 
 #ifdef FSL_OUTPUT_TESTING
 int fsl_test_rename(const char *old_path, const char *new_path);
+int fsl_test_temporary_failure(const char *role, int allocation);
 #define rename fsl_test_rename
 #endif
 
@@ -14,17 +15,21 @@ typedef struct {
     int staged_exists, backup_exists, reserved, installed;
 } OutputFile;
 
-static char *make_path(const char *source, Token name, const char *text, const char *suffix)
+typedef enum { PATH_OK, PATH_TOO_LONG, PATH_NO_MEMORY, PATH_CREATE_FAILED } PathStatus;
+
+static char *make_path(const char *source, Token name, const char *text, const char *suffix,
+                       PathStatus *status)
 {
     const char *slash = strrchr(source, '/');
     size_t dir = slash ? (size_t)(slash - source + 1) : 0;
     size_t suffix_len = strlen(suffix), total;
     char *path;
     if (dir == SIZE_MAX || name.length > SIZE_MAX - dir - 1 ||
-        suffix_len > SIZE_MAX - dir - name.length - 1) return NULL;
+        suffix_len > SIZE_MAX - dir - name.length - 1) { *status = PATH_TOO_LONG; return NULL; }
     total = dir + name.length + suffix_len + 1;
     path = malloc(total);
-    if (!path) return NULL;
+    if (!path) { *status = PATH_NO_MEMORY; return NULL; }
+    *status = PATH_OK;
     memcpy(path, source, dir);
     memcpy(path + dir, text + name.offset, name.length);
     memcpy(path + dir + name.length, suffix, suffix_len + 1);
@@ -32,19 +37,30 @@ static char *make_path(const char *source, Token name, const char *text, const c
 }
 
 /* Exclusive creation avoids overwriting pre-existing temporary files. */
-static FILE *temporary(const char *destination, const char *role, char **path)
+static FILE *temporary(const char *destination, const char *role, char **path, PathStatus *status)
 {
     size_t len = strlen(destination), role_len = strlen(role), attempt;
     FILE *file;
-    if (len > SIZE_MAX - role_len - 32) return NULL;
+    *path = NULL;
+    if (role_len > SIZE_MAX - 32 || len > SIZE_MAX - role_len - 32) {
+        *status = PATH_TOO_LONG; return NULL;
+    }
+#ifdef FSL_OUTPUT_TESTING
+    if (fsl_test_temporary_failure(role, 1)) { *status = PATH_NO_MEMORY; return NULL; }
+#endif
     *path = malloc(len + role_len + 32);
-    if (!*path) return NULL;
+    if (!*path) { *status = PATH_NO_MEMORY; return NULL; }
+#ifdef FSL_OUTPUT_TESTING
+    if (fsl_test_temporary_failure(role, 0)) {
+        free(*path); *path = NULL; *status = PATH_CREATE_FAILED; return NULL;
+    }
+#endif
     for (attempt = 0; attempt < 10000; attempt++) {
         snprintf(*path, len + role_len + 32, "%s.%s.%zu", destination, role, attempt);
         file = fopen(*path, "wbx");
-        if (file) return file;
+        if (file) { *status = PATH_OK; return file; }
     }
-    free(*path); *path = NULL;
+    free(*path); *path = NULL; *status = PATH_CREATE_FAILED;
     return NULL;
 }
 
@@ -360,18 +376,28 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
     OutputFile files[6] = {{0}};
     size_t i, count = 4 + (pretty ? 1 : 0) + (highlight ? 1 : 0);
     int rollback_failed = 0;
-    error->message[0] = '\0';
+    PathStatus path_status;
+    error->message[0] = '\0'; error->category = DIAG_OUTPUT;
     for (i = 0; i < count; i++) {
         FILE *file;
         int ok;
         size_t kind = i == 4 && !pretty ? 5 : i;
-        files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[kind]);
-        if (!files[i].destination) { snprintf(error->message, sizeof(error->message), "out of memory building output paths"); goto rollback; }
+        files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[kind], &path_status);
+        if (!files[i].destination) {
+            error->category = path_status == PATH_NO_MEMORY ? DIAG_MEMORY : DIAG_OUTPUT;
+            snprintf(error->message, sizeof(error->message), "%s", path_status == PATH_NO_MEMORY ?
+                     "out of memory building output paths" : "output path is too long"); goto rollback;
+        }
         if (strcmp(files[i].destination, source_path) == 0) {
             snprintf(error->message, sizeof(error->message), "output path would overwrite the source file"); goto rollback;
         }
-        file = temporary(files[i].destination, "fslc-stage", &files[i].staged);
-        if (!file) { snprintf(error->message, sizeof(error->message), "cannot create output staging file"); goto rollback; }
+        file = temporary(files[i].destination, "fslc-stage", &files[i].staged, &path_status);
+        if (!file) {
+            error->category = path_status == PATH_NO_MEMORY ? DIAG_MEMORY : DIAG_OUTPUT;
+            snprintf(error->message, sizeof(error->message), "%s", path_status == PATH_NO_MEMORY ?
+                     "out of memory building output staging path" : path_status == PATH_TOO_LONG ?
+                     "output staging path is too long" : "cannot create output staging file"); goto rollback;
+        }
         files[i].staged_exists = 1;
         ok = write_file(file, kind, program, fsm, run, tree->first_child->as.text, highlight);
         if (fclose(file) != 0) ok = 0;
@@ -397,8 +423,13 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
             if (same && matched == source_length) {
                 snprintf(error->message, sizeof(error->message), "existing output matches source contents; refusing possible source alias"); goto rollback;
             }
-            backup = temporary(files[i].destination, "fslc-backup", &files[i].backup);
-            if (!backup) { snprintf(error->message, sizeof(error->message), "cannot create output backup"); goto rollback; }
+            backup = temporary(files[i].destination, "fslc-backup", &files[i].backup, &path_status);
+            if (!backup) {
+                error->category = path_status == PATH_NO_MEMORY ? DIAG_MEMORY : DIAG_OUTPUT;
+                snprintf(error->message, sizeof(error->message), "%s", path_status == PATH_NO_MEMORY ?
+                         "out of memory building output backup path" : path_status == PATH_TOO_LONG ?
+                         "output backup path is too long" : "cannot create output backup"); goto rollback;
+            }
             if (fclose(backup) != 0) { remove(files[i].backup); snprintf(error->message, sizeof(error->message), "cannot close output backup"); goto rollback; }
             if (rename(files[i].destination, files[i].backup) != 0) {
                 remove(files[i].backup); snprintf(error->message, sizeof(error->message), "cannot back up existing output"); goto rollback;

@@ -8,6 +8,7 @@
 - Keep `reference/ASSIGNMENT.md` local. Check that Git ignores it before staging changes. Never force-add or publish the assignment.
 - Inspect the current repository, existing implementation, and Git status first. Do not replace an existing working implementation blindly.
 - Explain intended changes and tradeoffs before implementing unfamiliar or consequential algorithms.
+- Preserve diagnostic categories, source locations, failure-only snapshots and the distinction between BFS witnesses and actual runs.
 
 ## Learning and collaboration
 

@@ -41,8 +41,8 @@ declaration is processed in semantic analysis's first pass. `fsm.c` advances mat
 `run.c` later follows generated transitions and calls the evaluator for final
 assertions. Headers in `include/` define the interfaces. `ast.c` owns tree
 cleanup and printing; `tools/print_ast.c` exposes the parser-only printer.
-There are no separate normalization or diagnostics modules: normalization is
-in `semantic.c`, and each stage returns its own diagnostic to `main.c`.
+Normalization is in `semantic.c`. Each stage returns its own diagnostic to
+`main.c`, which uses `diagnostics.c` to render it.
 
 ## Lexical analysis
 
@@ -496,3 +496,55 @@ or compact encodings. BFS explores only reachable configurations and keeps
 stable discovery IDs; it is not DFA minimization. Four-file staging improves
 recovery but cannot provide an atomic group replacement in portable C11.
 Alternatives and their deferred status are recorded in [ROADMAP.md](ROADMAP.md).
+
+## Enhanced diagnostics
+
+Each stage still returns its first error to `main`, which renders the category,
+message and optional source excerpt to stderr through `diagnostics.c`. Lexical
+and parser tokens carry byte offsets and one-based line/column positions; AST
+operators retain their tokens, including through update normalization. Semantic,
+regex and evaluation failures preserve the relevant line and column. Regex and
+allocation failures are explicitly classified at their origin. The renderer
+borrows the source buffer, validates positions, expands tabs, clips long lines
+and allocates no excerpt buffer. The source outlives all diagnostic rendering.
+The lexer counts CRLF as a single newline without changing byte offsets; the
+newline token points to the original LF byte. A standalone CR remains one
+horizontal whitespace byte, including at EOF, and the renderer treats it as
+part of that line. Mixed LF/CRLF inputs follow the same rule.
+
+Each state-store entry records its BFS parent and incoming input. The shared
+`state_store_witness` walks those links twice, allocating exactly the path length
+and optionally appending the failed transition letter. Breadth-first state
+order and alphabetical letter order make the first failing transition shortest
+and deterministic; it need not have a destination state. Verification errors
+retain a failing state ID and borrow the live FSM's values. Final assertion
+errors retain the expanded actual run, which need not be a shortest path.
+The error display writes at most 64 run letters, preserving full runs up to
+that length and otherwise displaying 32 letters from each end and the exact
+total. This reads the existing buffer without another allocation and does not
+change simulation, trace, highlighting or output files.
+
+On handler failure, `FsmError` takes ownership of the evaluator's existing
+working array before the partially built FSM is freed. This array contains
+matcher updates and all successful earlier assignments; the state store is not
+mutated. The error also owns its optional witness. `fsm_error_free` releases
+both. `RunError` owns an actual run transferred on final assertion failure;
+`run_error_free` releases it. No snapshot is allocated for successful
+transitions. If witness allocation fails the original error and available
+register values remain intact. The renderer prints only visible registers via
+the existing value formatter, never hidden matcher IDs.
+
+For source size B, locating a line is O(B); excerpt rendering is proportional
+to the displayed bytes. A witness of length L requires O(L) time and memory.
+Inspecting R visible registers takes O(R) operations plus emitted name/value
+bytes; the failure snapshot reuses an existing working array. Successful BFS
+asymptotic time and space are unchanged. Rendering an actual run now takes
+O(min(U, 64)) time and O(1) extra space for expanded run length U; expansion
+and simulation continue to require their existing O(U) storage and work.
+
+Temporary output-path creation reports a structured status distinguishing
+size overflow, allocation failure and file creation failure. Allocation errors
+use the memory category; size and filesystem errors use the output category.
+The output publisher owns each successful path until cleanup; a failed helper
+frees its path before returning. Rollback appends recovery details without
+replacing the primary diagnostic category or message.

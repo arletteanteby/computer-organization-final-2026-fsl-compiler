@@ -47,3 +47,38 @@ int state_store_find_or_add(StateStore *store, const int64_t *values,
     *added = 1;
     return 1;
 }
+
+#ifdef FSL_VERIFICATION_TESTING
+static int fail_next_allocation;
+void verification_test_fail_next_allocation(void) { fail_next_allocation = 1; }
+#endif
+
+int state_store_witness(const StateStore *store, size_t state, char append, char **letters, size_t *length)
+{
+    size_t cursor = state, n = 0, i;
+    char *path = NULL;
+    *letters = NULL; *length = 0;
+    if (cursor >= store->count) return 0;
+    while (store->states[cursor].parent != SIZE_MAX) {
+        if (++n >= store->count) return 0;
+        cursor = store->states[cursor].parent;
+        if (cursor >= store->count) return 0;
+    }
+    if (cursor != 0) return 0;
+    if (append && n == SIZE_MAX) return 0;
+    if (n || append) {
+#ifdef FSL_VERIFICATION_TESTING
+        if (fail_next_allocation || getenv("FSL_TEST_FAIL_WITNESS_ALLOC")) {
+            fail_next_allocation = 0; return 0;
+        }
+#endif
+        if (!(path = malloc(n + (append != 0)))) return 0;
+    }
+    cursor = state;
+    for (i = n; i > 0; i--) {
+        path[i - 1] = store->states[cursor].incoming;
+        cursor = store->states[cursor].parent;
+    }
+    if (append) path[n++] = append;
+    *letters = path; *length = n; return 1;
+}

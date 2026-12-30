@@ -65,7 +65,7 @@ static void advance(Lexer *lexer)
 {
     char c = lexer->source[lexer->pos++];
     if (c == '\n') { lexer->line++; lexer->column = 1; }
-    else { lexer->column++; }
+    else if (c != '\r' || lexer->pos == lexer->length || lexer->source[lexer->pos] != '\n') { lexer->column++; }
 }
 
 static int fail(Lexer *lexer, size_t offset, size_t line, size_t column,
@@ -187,7 +187,7 @@ static int scan_one(Lexer *lexer)
     lexer->match_context = token.kind == TOK_MATCH ? 1 :
                            previous_context == 1 && (token.kind == TOK_IDENTIFIER || token.kind == TOK_CONST) ? 2 : 0;
     if (!append(lexer, token))
-        return fail(lexer, token.offset, token.line, token.column, "out of memory while storing tokens");
+        { lexer->error->category = DIAG_MEMORY; return fail(lexer, token.offset, token.line, token.column, "out of memory while storing tokens"); }
     return 1;
 }
 
@@ -205,7 +205,7 @@ int lex_source(const char *source, size_t length, TokenList *tokens, LexError *e
     tokens->items = NULL; tokens->count = tokens->capacity = 0;
     tokens->source = source;
     memset(&tokens->inputs, 0, sizeof(tokens->inputs));
-    error->message = NULL; error->offset = 0; error->line = error->column = 1;
+    error->message = NULL; error->offset = 0; error->line = error->column = 1; error->category = DIAG_LEXICAL;
     while (lexer.pos < length) {
         char c = source[lexer.pos];
         if (c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f') {
@@ -221,6 +221,7 @@ int lex_source(const char *source, size_t length, TokenList *tokens, LexError *e
     }
     end = (Token){TOK_EOF, lexer.pos, 0, lexer.line, lexer.column};
     if (!append(&lexer, end)) {
+        error->category = DIAG_MEMORY;
         fail(&lexer, lexer.pos, lexer.line, lexer.column, "out of memory while storing tokens");
         token_list_free(tokens);
         return 0;
