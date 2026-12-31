@@ -93,7 +93,7 @@ static void invalid(void)
     expect_failure("machine m\non a { x = 1 y = 2 }\n", "expected statement separator or '}'", 2);
     expect_failure("machine m\non a { x = 1\n", "expected '}' to close block", 3);
     expect_failure("machine m\nrun repeat 2 { }\n", "repeat requires at least one item", 2);
-    expect_failure("machine m\nrun \"a\"; \"b\"\n", "expected assertion, verification, or end of file", 2);
+    expect_failure("machine m\nrun \"a\"; \"b\"\n", "expected newline after run", 2);
     expect_failure("machine m\nrun \"a\"\"b\"\n", "expected whitespace between run items", 2);
     expect_failure("machine m\nrun repeat 1 { \"a\"\"b\" }\n", "expected whitespace between run items", 2);
     expect_failure("machine m\nrun\n", "run requires at least one item", 3);
@@ -113,6 +113,32 @@ static void enum_declarations(void)
     CHECK(domain->first_child->next_sibling->as.text.line == 4);
     CHECK(domain->next_sibling->kind == AST_NAME);
     ast_free(root);
+}
+
+static void run_boundaries(void)
+{
+    const char *valid[] = {
+        "machine m\nrun \"a\"\nassert final true\n",
+        "machine m\r\nrun \"\" repeat 0 { \"a\" repeat 2 { \"b\" } }\r\n# comment\r\nverify always true",
+        "machine m\nrun\n \"a\" # note\n repeat 2 { \"b\" }\n\nassert final true",
+        "machine m\nrun \"a\" \"b\"",
+        "machine m\nrun repeat 1 { \"a\" }\nverify reachable true"
+    };
+    const char *invalid[] = {
+        "machine m\nrun \"a\"assert final true",
+        "machine m\nrun \"a\" verify always true",
+        "machine m\r\nrun repeat 1 { \"a\" } assert final true\r\n"
+    };
+    const size_t columns[] = {8, 9, 22};
+    size_t i; ParseError error; AstNode *root;
+    for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        root = parse(valid[i], &error); CHECK(root != NULL); ast_free(root);
+    }
+    for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        root = parse(invalid[i], &error);
+        CHECK(root == NULL && error.line == 2 && error.column == columns[i]);
+        CHECK(strcmp(error.message, "expected newline after run") == 0);
+    }
 }
 
 static void verification_statements(void)
@@ -143,7 +169,7 @@ static void verification_statements(void)
 
 int main(void)
 {
-    valid_turnstile(); expressions_and_print(); nested_and_multiline(); enum_declarations(); verification_statements(); invalid();
+    valid_turnstile(); expressions_and_print(); nested_and_multiline(); enum_declarations(); verification_statements(); run_boundaries(); invalid();
     if (failures) { fprintf(stderr, "%d parser test group(s) failed\n", failures); return 1; }
     puts("PASS: parser unit tests");
     return 0;

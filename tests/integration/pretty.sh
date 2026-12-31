@@ -166,6 +166,28 @@ for ext in fsm inputs map dot pretty.dot; do cmp "$tmp/rollback/saved.$ext" "$tm
 if find "$tmp/rollback" \( -name '*.fslc-stage.*' -o -name '*.fslc-backup.*' \) | grep . >/dev/null; then
     echo 'unexpected staging or backup file' >&2; exit 1
 fi
+# Allocation failures for either Graphviz scratch array preserve every output.
+mkdir "$tmp/graph-memory"
+cp examples/desert.fsl "$tmp/graph-memory/input.fsl"
+"$FSLC_BIN" --pretty --highlight "$tmp/graph-memory/input.fsl"
+for ext in fsm inputs map dot pretty.dot highlight.dot; do
+    cp "$tmp/graph-memory/desert.$ext" "$tmp/graph-memory/saved.$ext"
+done
+for flag in --pretty --highlight; do
+    for allocation in states groups; do
+        if FSL_TEST_FAIL_GRAPH_ALLOC="$allocation" "$FSLC_FAULT_BIN" "$flag" "$tmp/graph-memory/input.fsl" > "$tmp/out" 2> "$tmp/error"; then
+            echo "expected Graphviz $allocation allocation failure" >&2; exit 1
+        fi
+        grep -F 'memory allocation failure: out of memory preparing Graphviz output' "$tmp/error" >/dev/null
+        for ext in fsm inputs map dot pretty.dot highlight.dot; do
+            cmp "$tmp/graph-memory/saved.$ext" "$tmp/graph-memory/desert.$ext"
+        done
+        if find "$tmp/graph-memory" \( -name '*.fslc-stage.*' -o -name '*.fslc-backup.*' \) | grep . >/dev/null; then
+            echo 'unexpected staging or backup file after allocation failure' >&2; exit 1
+        fi
+    done
+done
+
 # If restoration itself fails, retain the affected original as a recovery copy.
 mkdir "$tmp/recovery"
 cp examples/desert.fsl "$tmp/recovery/input.fsl"

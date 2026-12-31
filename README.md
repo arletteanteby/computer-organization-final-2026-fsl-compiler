@@ -89,7 +89,8 @@ inclusive range. Handlers `on a { ... }` run their statements sequentially
 when their input letter arrives; `if` supports an optional `else`.
 
 A `run` contains strings of lowercase input letters and can use nested
-`repeat N { ... }` blocks. `assert final expression` checks the final
+`repeat N { ... }` blocks, and can span multiple lines. An `assert` or
+`verify` following the final run item starts on a new line. `assert final expression` checks the final
 configuration. A read-only `match name /pattern/` is true when the whole
 input received so far matches the pattern; it updates before each handler.
 Patterns support lowercase letters, `.`, `|`, `*`, `+`, `?` and parentheses.
@@ -328,9 +329,16 @@ ownership rules.
 
 ## Limitations and design decisions
 
-The supplied simulator accepts lowercase input letters and at most 100
-transitions. The compiler rejects machines requiring more, including when
-`--minimize` is enabled. A pattern containing `.` adds all 26 letters to the
+The supplied unmodified simulator accepts at most 100 transitions. The compiler
+defaults to the same limit, including with `--minimize`. The professor has
+authorized higher limits: use `make MAX_TRANSITIONS=1000` to build with another
+integer from 1 through 4,096. Machines above 100 transitions require a
+correspondingly configured simulator; the supplied simulator is unchanged.
+Running plain `make` restores the 100-transition build. Changing the setting
+invalidates generated compiler and test binaries; shared-header changes also
+trigger their rebuild. Limit diagnostics report the alphabet size, discovered
+reachable states and their minimum required transitions, not a claimed total
+number of reachable states. A pattern containing `.` adds all 26 letters to the
 machine alphabet; patterns, handlers and run strings otherwise contribute their
 literal letters. Regex DFA construction is eager and may grow rapidly for some
 patterns. Expanded runs are held in memory. Register bounds are nonnegative

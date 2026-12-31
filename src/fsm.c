@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define FSL_STRINGIFY_VALUE(x) #x
+#define FSL_STRINGIFY(x) FSL_STRINGIFY_VALUE(x)
+
 static void collect_run_letters(const AstNode *node, const char *source, unsigned char alphabet[26])
 {
     const AstNode *child;
@@ -64,7 +67,7 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
 {
     const AstNode *item;
     int64_t *initial = NULL, *next = NULL, *updated = NULL;
-    size_t state, id, i, j, value_count;
+    size_t state, id, i, j, value_count, alphabet_size = 0;
     int added;
     memset(result, 0, sizeof(*result));
     memset(error, 0, sizeof(*error));
@@ -80,6 +83,7 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
     for (i = 0; i < 26; i++) if (program->handlers[i]) result->alphabet[i] = 1;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) collect_run_letters(item, program->source, result->alphabet);
+    for (i = 0; i < 26; i++) if (result->alphabet[i]) alphabet_size++;
     if (value_count) {
         if (value_count > SIZE_MAX / sizeof(*initial)) goto memory_error;
         initial = calloc(value_count, sizeof(*initial));
@@ -96,7 +100,15 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
             char letter = (char)('a' + i);
             if (!result->alphabet[i]) continue;
             if (result->transition_count == FSM_MAX_TRANSITIONS) {
-                error->message = "machine needs more than 100 transitions"; goto fail;
+                error->message = "machine needs more than " FSL_STRINGIFY(FSM_MAX_TRANSITIONS) " transitions";
+                error->limit_exceeded = 1; error->alphabet_size = alphabet_size;
+                error->discovered_states = result->states.count;
+                error->configured_limit = FSM_MAX_TRANSITIONS;
+                if (!alphabet_size || result->states.count <= SIZE_MAX / alphabet_size) {
+                    error->minimum_available = 1;
+                    error->minimum_transitions = result->states.count * alphabet_size;
+                }
+                goto fail;
             }
             int observed_failed = 0;
             int transition = fsm_evaluate_transition(program, result->states.states[state].values,

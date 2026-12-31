@@ -3,7 +3,7 @@
 
 #include "run.h"
 
-/* Fixed bounds follow the simulator's transition limit. The caller owns this
+/* Fixed bounds follow the configured compiler limit. The caller owns this
  * value; no history or dynamic allocation is retained. */
 typedef struct {
     unsigned char visited[FSM_MAX_TRANSITIONS + 1];

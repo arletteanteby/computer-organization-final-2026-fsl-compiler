@@ -90,8 +90,7 @@ static int values(FILE *file, const SemanticProgram *program, const int64_t *v, 
     return 1;
 }
 
-/* Formatting is independent of state generation. Groups live on the stack;
- * their count cannot exceed the fixed maximum number of FSM transitions. */
+/* The number of groups cannot exceed the generated transition count. */
 typedef struct {
     size_t from, to;
     size_t letters[26];
@@ -207,7 +206,7 @@ static int write_legend(FILE *file, const SemanticProgram *program,
 }
 
 /* Nonempty alphabets have at least one transition per reachable state, so
- * the 100-transition limit bounds their state count. An empty alphabet has
+ * the configured transition limit bounds their state count. An empty alphabet has
  * exactly the initial state. Reverse scans include nonabsorbing dead cycles. */
 static void classify_states(const Fsm *fsm, VisualState *states, int regex_only)
 {
@@ -236,11 +235,10 @@ static void classify_states(const Fsm *fsm, VisualState *states, int regex_only)
     } while (changed);
 }
 
-static int write_pretty(FILE *file, const SemanticProgram *program,
-                        const Fsm *fsm, Token machine, const ExecutionStats *highlight)
+static int write_pretty_contents(FILE *file, const SemanticProgram *program,
+                                 const Fsm *fsm, Token machine, const ExecutionStats *highlight,
+                                 TransitionGroup *groups, VisualState *states)
 {
-    TransitionGroup groups[FSM_MAX_TRANSITIONS] = {{0}};
-    VisualState states[FSM_MAX_TRANSITIONS + 1] = {{0}};
     int regex_only = program->count == 1 && program->registers[0].readonly;
     size_t group_count = 0, i, j, letter;
     classify_states(fsm, states, regex_only);
@@ -322,9 +320,37 @@ static int write_pretty(FILE *file, const SemanticProgram *program,
            fputs("}\n", file) != EOF && !ferror(file);
 }
 
+/* The writer owns its machine-sized scratch space, including on write failure. */
+static int write_pretty(FILE *file, const SemanticProgram *program,
+                        const Fsm *fsm, Token machine, const ExecutionStats *highlight,
+                        int *memory_error)
+{
+    TransitionGroup *groups = NULL;
+    VisualState *states = NULL;
+    int ok = 0;
+#ifdef FSL_OUTPUT_TESTING
+    const char *fault = getenv("FSL_TEST_FAIL_GRAPH_ALLOC");
+#endif
+    if (fsm->transition_count > SIZE_MAX / sizeof(*groups) ||
+        fsm->states.count > SIZE_MAX / sizeof(*states)) goto memory_failure;
+#ifdef FSL_OUTPUT_TESTING
+    if (fsm->states.count && fault && strcmp(fault, "states") == 0) goto memory_failure;
+#endif
+    if (fsm->states.count && !(states = calloc(fsm->states.count, sizeof(*states)))) goto memory_failure;
+#ifdef FSL_OUTPUT_TESTING
+    if (fsm->transition_count && fault && strcmp(fault, "groups") == 0) goto memory_failure;
+#endif
+    if (fsm->transition_count && !(groups = calloc(fsm->transition_count, sizeof(*groups)))) goto memory_failure;
+    ok = write_pretty_contents(file, program, fsm, machine, highlight, groups, states);
+    free(groups); free(states); return ok;
+memory_failure:
+    *memory_error = 1;
+    free(groups); free(states); return 0;
+}
+
 static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
                       const Fsm *fsm, const RunResult *run, Token machine,
-                      const ExecutionStats *highlight)
+                      const ExecutionStats *highlight, int *memory_error)
 {
     size_t i;
     if (kind == 0) {
@@ -340,9 +366,9 @@ static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
                 fputc('\n', file) == EOF) return 0;
         }
     } else if (kind == 4) {
-        return write_pretty(file, program, fsm, machine, NULL);
+        return write_pretty(file, program, fsm, machine, NULL, memory_error);
     } else if (kind == 5) {
-        return write_pretty(file, program, fsm, machine, highlight);
+        return write_pretty(file, program, fsm, machine, highlight, memory_error);
     } else {
         if (fputs("digraph fsm {\n", file) == EOF) return 0;
         for (i = 0; i < fsm->states.count; i++) {
@@ -380,7 +406,7 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
     error->message[0] = '\0'; error->category = DIAG_OUTPUT;
     for (i = 0; i < count; i++) {
         FILE *file;
-        int ok;
+        int ok, memory_error = 0;
         size_t kind = i == 4 && !pretty ? 5 : i;
         files[i].destination = make_path(source_path, tree->first_child->as.text, program->source, suffixes[kind], &path_status);
         if (!files[i].destination) {
@@ -399,9 +425,14 @@ int output_publish(const char *source_path, size_t source_length, const AstNode 
                      "output staging path is too long" : "cannot create output staging file"); goto rollback;
         }
         files[i].staged_exists = 1;
-        ok = write_file(file, kind, program, fsm, run, tree->first_child->as.text, highlight);
+        ok = write_file(file, kind, program, fsm, run, tree->first_child->as.text, highlight, &memory_error);
         if (fclose(file) != 0) ok = 0;
-        if (!ok) { snprintf(error->message, sizeof(error->message), "cannot write output staging file"); goto rollback; }
+        if (!ok) {
+            if (memory_error) error->category = DIAG_MEMORY;
+            snprintf(error->message, sizeof(error->message), "%s", memory_error ?
+                     "out of memory preparing Graphviz output" : "cannot write output staging file");
+            goto rollback;
+        }
     }
     /* Reserve missing destinations and move existing files to unique backups. */
     for (i = 0; i < count; i++) {

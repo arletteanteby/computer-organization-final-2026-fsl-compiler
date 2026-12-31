@@ -5,7 +5,12 @@
 #include "state_store.h"
 #include "evaluator.h"
 
+#ifndef FSM_MAX_TRANSITIONS
 #define FSM_MAX_TRANSITIONS 100
+#endif
+#if FSM_MAX_TRANSITIONS < 1 || FSM_MAX_TRANSITIONS > 4096
+#error FSM_MAX_TRANSITIONS must be between 1 and 4096
+#endif
 
 typedef struct { size_t from, to; char input; } FsmTransition;
 typedef struct {
@@ -19,6 +24,8 @@ typedef struct {
     size_t line, column; const char *message; DiagnosticCategory category;
     char *witness; size_t witness_length; int has_witness; char handler;
     int64_t *values; /* Owned working configuration, or NULL. */
+    int limit_exceeded, minimum_available;
+    size_t alphabet_size, discovered_states, minimum_transitions, configured_limit;
 } FsmError;
 void fsm_error_free(FsmError *error);
 

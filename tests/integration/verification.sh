@@ -241,4 +241,14 @@ for item in 'assert reachable true|2:8|expected '"'"'final'"'"' after '"'"'asser
     if "$FSLC_BIN" "$tmp/bad.fsl" 2> "$tmp/error"; then echo "accepted $source" >&2; exit 1; fi
     grep -F ":$location: syntax error: $message" "$tmp/error" >/dev/null
 done
+# A top-level check after a run requires a newline, including with CRLF.
+for statement in '"a"assert final true|8' '"a" verify always true|9'; do
+    item=${statement%|*}; column=${statement##*|}
+    printf 'machine boundary\r\nrun %s\r\n' "$item" > "$tmp/boundary.fsl"
+    if "$FSLC_BIN" "$tmp/boundary.fsl" 2> "$tmp/error"; then echo 'same-line check accepted' >&2; exit 1; fi
+    grep -F ":2:$column: syntax error: expected newline after run" "$tmp/error" >/dev/null
+    test ! -e "$tmp/boundary.fsm"
+done
+printf 'machine boundary\r\nrun "" # empty\r\n repeat 0 { "a" repeat 2 { "b" } }\r\nverify always true' > "$tmp/boundary.fsl"
+"$FSLC_BIN" "$tmp/boundary.fsl" 2> "$tmp/error"
 printf '%s\n' 'PASS: reachability verification, witnesses and simulator replay'

@@ -56,6 +56,8 @@ static void limits(void)
     fsm_free(&fsm);
     CHECK(!generate(overflow, &fsm, &error));
     CHECK(strcmp(error.message, "machine needs more than 100 transitions") == 0);
+    CHECK(error.limit_exceeded && error.configured_limit == 100 && error.alphabet_size == 1);
+    CHECK(error.discovered_states == 101 && error.minimum_available && error.minimum_transitions == 101);
     CHECK(fsm.states.states == NULL && fsm.states.count == 0);
 }
 

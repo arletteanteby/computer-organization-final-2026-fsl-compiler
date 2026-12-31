@@ -24,7 +24,7 @@
 ## Non-negotiable constraints
 
 - Use portable C11 and standard-library functionality. No Lex, Flex, Yacc, Bison, external regular expression libraries, or existing compiler/state-machine generators.
-- Do not modify the supplied simulator. Preserve its exact output contract, deterministic BFS numbering and 100-transition limit.
+- Do not modify the supplied simulator. Preserve its exact output contract and deterministic BFS numbering. Keep 100 transitions as the default; configured builds may use up to 4,096 and require a compatible simulator above 100.
 - Preserve source locations and report clear diagnostics. Validate before publishing any of the four output files.
 - Keep modules independent, functions understandable, and code readable enough that Arlette can explain every part in the presentation.
 - Respect the assignment's academic-integrity requirements: Arlette is responsible for understanding and being able to explain all submitted code, including AI-assisted work.

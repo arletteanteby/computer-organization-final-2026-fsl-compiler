@@ -315,11 +315,15 @@ int parse_program(const TokenList *tokens, AstNode **root, ParseError *error)
             add(program, run); phase = 1; newlines(&p);
             if (!is(&p, TOK_STRING) && !is(&p, TOK_REPEAT)) fail(&p, "run requires at least one item");
             while (!p.failed && (is(&p, TOK_STRING) || is(&p, TOK_REPEAT))) {
-                size_t end;
+                size_t end, before_newlines;
                 add(run, run_item(&p));
                 end = p.tokens->items[p.pos - 1].offset + p.tokens->items[p.pos - 1].length;
+                before_newlines = p.pos;
                 newlines(&p);
                 if (!p.failed) require_item_gap(&p, end);
+                if (!p.failed && p.pos == before_newlines && !is(&p, TOK_STRING) &&
+                    !is(&p, TOK_REPEAT) && !is(&p, TOK_EOF))
+                    fail(&p, "expected newline after run");
             }
             continue;
         }

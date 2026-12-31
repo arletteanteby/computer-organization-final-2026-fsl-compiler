@@ -175,6 +175,13 @@ int main(int argc, char **argv)
     }
     if (!fsm_generate(&program, tree, &fsm, &fsm_error)) {
         diagnostic_render(stderr, path, source, length, fsm_error.line, fsm_error.column, fsm_error.category, fsm_error.message);
+        if (fsm_error.limit_exceeded) {
+            fprintf(stderr, "  Alphabet size: %zu\n  Reachable states discovered: %zu\n",
+                    fsm_error.alphabet_size, fsm_error.discovered_states);
+            if (fsm_error.minimum_available)
+                fprintf(stderr, "  Minimum transitions for discovered states: %zu\n", fsm_error.minimum_transitions);
+            fprintf(stderr, "  Configured transition limit: %zu\n", fsm_error.configured_limit);
+        }
         if (fsm_error.category == DIAG_EVALUATION) {
             if (fsm_error.has_witness) report_path("Shortest failing input", fsm_error.witness, fsm_error.witness_length);
             fprintf(stderr, "  Failing handler: %c\n", fsm_error.handler);

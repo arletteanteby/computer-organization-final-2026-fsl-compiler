@@ -113,12 +113,9 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 - **Completed — wildcard alphabet:** the professor confirmed that `.` adds all
   26 lowercase letters to the static machine alphabet. The old local question
   note proposing a smaller alphabet is superseded.
-- **Completed — simulator contract:** current default and minimized modes keep
-  the supplied simulator and its 100-transition limit unchanged. The professor
-  also noted in discussion that the limit was somewhat arbitrary and might be
-  changed if examples require it. How to reconcile such a change with the
-  assignment's unmodified-simulator requirement remains **Awaiting confirmation**;
-  no limit change is implied.
+- **Completed — simulator contract and compiler limit:** the professor has
+  authorized a configurable compiler limit. The default remains 100 for the
+  unchanged supplied simulator; higher limits require a compatible simulator.
 
 ### Documented implementation decision
 

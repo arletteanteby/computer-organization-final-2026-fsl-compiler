@@ -73,8 +73,9 @@ The first meaningful declaration is `machine`; leading blank and comment
 lines are accepted. Registers, constants, matches and handlers precede the
 optional run, followed by assertions and verification statements. Blocks contain assignments and nested `if`
 statements; run items are strings or nested `repeat` blocks. Empty strings and
-zero repeats are allowed; a repeat block must contain at least one item. The
-parser reports its first syntax error and releases partial nodes.
+zero repeats are allowed; a repeat block must contain at least one item. A
+newline separates the final run item from a following top-level assertion or
+verification; the run itself may span lines. The parser reports its first syntax error and releases partial nodes.
 
 ## Abstract syntax tree
 
@@ -218,8 +219,11 @@ Initial values and DFA state 0 form combined state 0. For each state in
 number order and each alphabet letter in alphabetical order, the generator
 copies the configuration, advances all matchers, executes the handler if
 present, finds or adds the resulting configuration, and records a transition.
-Self-loops and cycles reuse existing IDs. The fixed transition array permits
-100 entries; an attempted 101st transition fails before output publication.
+Self-loops and cycles reuse existing IDs. The fixed transition array uses the
+configured limit (100 by default, at most 4,096); exceeding it fails before
+output publication. The error reports alphabet size, discovered states and
+the checked product giving the minimum transitions required for those states;
+BFS may have stopped before discovering all reachable states.
 An empty alphabet leaves one initial state and no transitions.
 
 ## Run and assertion evaluation
@@ -383,21 +387,17 @@ such as accepting and absorbing, so color is not the sole indicator.
 
 For S reachable states and T transitions, absorbing detection takes O(S+T+26)
 time. Reverse reachability takes O(S·T+S) worst-case time with repeated scans,
-including rejecting cycles; the bounded temporary classification array takes
-O(S) conceptual space, implemented on the stack for at most
-`FSM_MAX_TRANSITIONS + 1` states. A nonempty alphabet requires at least one
+including rejecting cycles. A nonempty alphabet requires at least one
 transition per state, and an empty alphabet has only the initial state. The
-writer owns this temporary storage and allocates no classifier memory.
+writer owns a heap-allocated classification array sized to the actual S states.
 
-The writer keeps a fixed-size stack array of at most 100 groups, each containing
-a source ID, destination ID, and 26 letter flags. It scans the transitions and
-linearly finds or adds the corresponding group. Groups appear in first-seen
-transition order, and letters within each label are emitted alphabetically.
-Self-loops use the same grouping rule. No temporary grouping allocation needs
-to be freed. With `T` transitions and `G≤T` groups, grouping takes O(T²) time;
-emitting letters takes O(26G), plus node/register formatting. The fixed array
-uses O(26K) stack space and initialization time, where `K=100` is
-`FSM_MAX_TRANSITIONS`.
+The writer also allocates at most T groups on the heap, each containing a
+source ID, destination ID and 26 letter counts. It scans the transitions and
+linearly finds or adds a group; groups appear in first-seen order and letters
+are emitted alphabetically. Self-loops use the same grouping rule. Allocations
+are overflow-checked and freed on success or failure; allocation failure uses
+the existing output rollback path. Grouping takes O(T²) time and O(26T + S)
+heap space; emitting letters takes O(26G) for G≤T groups.
 
 ### Input annotations and legend
 
@@ -467,7 +467,7 @@ run length, `Q` run-AST nodes, `h` run-AST depth (at least 1), and `Z` total
 work to evaluate final assertions. For regexes, `p` is pattern length,
 `N=O(p)` is the NFA state count, `Dfa` is the number of discovered subsets,
 `k=26` is the number of letters, `n` is the input DFA state count and `r≤n`
-is its reachable state count. The 100-transition limit bounds `T` for
+is its reachable state count. The configured transition limit bounds `T` for
 successful output.
 
 | Operation | Time | Additional space and notes |
@@ -482,7 +482,7 @@ successful output.
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
 | Run expansion and simulation | O(P + B + Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; transition lookup is linear in `T`. |
-| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four to six replacements and possible rollback are separate operations; optional pretty grouping adds O(26K + T² + 26G) work and O(26K) fixed stack space (see above). |
+| Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four to six replacements and possible rollback are separate operations; optional pretty grouping adds O(T² + 26T + 26G) work and O(26T + S) heap space (see above). |
 
 ## Design decisions and tradeoffs
 
@@ -582,3 +582,19 @@ replay adds O(L*(R+E) + output bytes) time, including copies, matcher updates,
 comparison and streaming. Scratch storage is O(R), plus evaluator recursion,
 independent of L and excluding the existing expanded run. Source-span fields
 add O(P) fixed metadata over P AST nodes; no per-step history is retained.
+
+## Build configuration and bounded stack storage
+
+`MAX_TRANSITIONS` is validated from 1 through 4,096 and passed to every build as
+`FSM_MAX_TRANSITIONS`; plain `make` selects 100. A configuration stamp
+invalidates generated compiler and test binaries on a switch, including a
+rapid switch on Make versions with one-second timestamp precision. All binary
+targets depend on the shared header list.
+
+The FSM transition array and highlighting counters remain fixed-size stack
+values bounded by the configured limit. On the tested 64-bit build at 4,096,
+`sizeof(Fsm)` is 98,376 bytes and `sizeof(ExecutionStats)` is 36,896 bytes:
+135,272 bytes combined, excluding other stack frames and recursion. Graphviz
+scratch storage instead grows with the actual machine on the heap. An extended
+compiler does not modify the professor's simulator; machines above 100 require
+a separately configured compatible simulator.

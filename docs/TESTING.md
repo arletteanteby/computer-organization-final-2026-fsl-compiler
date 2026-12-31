@@ -37,7 +37,7 @@ checks. No simulator source or fixture is copied into this repository.
 | Test | Coverage |
 |---|---|
 | `tests/unit/test_lexer.c` | Tokens, locations, keywords and operators; invalid characters, strings, patterns and punctuation. |
-| `tests/unit/test_parser.c` | Declarations, nested blocks, expression precedence, AST printing and malformed grammar/run items. |
+| `tests/unit/test_parser.c` | Declarations, nested blocks, expression precedence, AST printing, malformed grammar/run items and top-level run boundaries. |
 | `tests/unit/test_semantic.c` | Name resolution, duplicate and undeclared names, types, constants, read-only targets, handler errors, shorthand normalization, sequential evaluation, wrapping and checked arithmetic. Tests include overflow, zero divisors, signed division/remainder and short-circuiting. |
 | `tests/unit/test_regex.c` | Matching and malformed patterns; minimization on constructed and compiled DFAs; start acceptance, dead and unreachable states, single/all-accepting/all-rejecting cases; injected minimizer allocation failures. |
 | `tests/unit/test_fsm.c` | State-store equality and growth, BFS reachability, exact turnstile numbering, sorted alphabets, empty alphabets, hidden matcher progress, matcher-before-handler ordering, multiple matchers, wildcard alphabet and transition limits. |
@@ -225,3 +225,15 @@ and temporary-file cleanup. Run the
 suite against the sanitized compiler with `FSLC_BIN="$(pwd)/build/sanitize/fslc"`
 and, after building `build/sanitize/fslc_fault`, set `FSLC_FAULT_BIN` to that
 binary for allocation-failure injection.
+
+## Parser boundaries and configurable transition limit
+
+Parser and verification integration tests cover a required newline after the
+last run item, including CRLF, comments, nested repeats and EOF. Run
+`sh tests/integration/build_config.sh` separately to test invalid settings,
+rapid default/extended switches, wildcard ordering and the 4,096-transition
+ASan/UBSan build. It restores the default configuration; extended machines are
+checked independently of the unmodified 100-transition simulator.
+`sh tests/integration/header_dependencies.sh` checks indirect-header rebuilds
+and unchanged incremental builds. Graphviz allocation-failure tests cover
+both scratch arrays with existing outputs and rollback.
