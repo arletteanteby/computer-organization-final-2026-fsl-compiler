@@ -25,7 +25,7 @@ int main(void)
     while (item && item->kind != AST_VERIFY_REACHABLE) item = item->next_sibling;
     CHECK(item && verification_check(item, &program, &fsm, &result, &error));
     CHECK(result.passed && result.checked == 3 && result.state == 2);
-    verification_test_fail_next_allocation();
+    state_store_test_fail_next_witness_allocation();
     CHECK(!verification_witness(&fsm, result.state, &path, &length) && !path && length == 0);
     CHECK(verification_witness(&fsm, result.state, &path, &length));
     CHECK(length == 2 && memcmp(path, "ac", 2) == 0); free(path);

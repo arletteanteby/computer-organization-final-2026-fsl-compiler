@@ -18,8 +18,8 @@ typedef struct {
 /* Caller frees letters. Append is zero or one triggering letter. */
 int state_store_witness(const StateStore *store, size_t state, char append,
                         char **letters, size_t *length);
-#ifdef FSL_VERIFICATION_TESTING
-void verification_test_fail_next_allocation(void);
+#ifdef FSL_STATE_STORE_TESTING
+void state_store_test_fail_next_witness_allocation(void);
 #endif
 void state_store_init(StateStore *store, size_t value_count);
 void state_store_free(StateStore *store);

@@ -342,10 +342,14 @@ static int write_pretty(FILE *file, const SemanticProgram *program,
 #endif
     if (fsm->transition_count && !(groups = calloc(fsm->transition_count, sizeof(*groups)))) goto memory_failure;
     ok = write_pretty_contents(file, program, fsm, machine, highlight, groups, states);
-    free(groups); free(states); return ok;
+    free(groups);
+    free(states);
+    return ok;
 memory_failure:
     *memory_error = 1;
-    free(groups); free(states); return 0;
+    free(groups);
+    free(states);
+    return 0;
 }
 
 static int write_file(FILE *file, size_t kind, const SemanticProgram *program,
@@ -390,7 +394,9 @@ static void cleanup(OutputFile *files, size_t count)
     size_t i;
     for (i = 0; i < count; i++) {
         if (files[i].staged_exists) remove(files[i].staged);
-        free(files[i].destination); free(files[i].staged); free(files[i].backup);
+        free(files[i].destination);
+        free(files[i].staged);
+        free(files[i].backup);
     }
 }
 

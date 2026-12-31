@@ -73,7 +73,8 @@ void run_free(RunResult *result)
 
 void run_error_free(RunError *error)
 {
-    free(error->actual_run); error->actual_run = NULL;
+    free(error->actual_run);
+    error->actual_run = NULL;
 }
 
 static int notify(RunObserver observer, void *context, const RunEvent *event, RunError *error)
@@ -187,7 +188,8 @@ fail:
         error->actual_run = result->inputs; error->actual_run_length = result->length;
         result->inputs = NULL;
     }
-    run_free(result); return 0;
+    run_free(result);
+    return 0;
 }
 
 int run_evaluate(const AstNode *tree, const SemanticProgram *program,

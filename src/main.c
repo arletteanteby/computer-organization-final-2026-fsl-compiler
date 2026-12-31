@@ -20,24 +20,6 @@ static int observe_run(void *context, const RunEvent *event)
     return 1;
 }
 
-static void report_counterexample(const SemanticProgram *program, const Fsm *fsm, size_t state)
-{
-    char *letters; size_t length, i;
-    const int64_t *values = fsm->states.states[state].values;
-    if (!verification_witness(fsm, state, &letters, &length)) {
-        fputs("  Counterexample unavailable: unable to construct witness\n", stderr); return;
-    }
-    fputs("  Counterexample input: \"", stderr);
-    if (length) fwrite(letters, 1, length, stderr);
-    fprintf(stderr, "\"\n  State: %zu\n", state);
-    for (i = 0; i < program->count; i++) {
-        Token name = program->registers[i].name;
-        fputs("  ", stderr); fwrite(program->source + name.offset, 1, name.length, stderr);
-        fputs(" = ", stderr); (void)output_write_value(stderr, program, i, values[i]); fputc('\n', stderr);
-    }
-    free(letters);
-}
-
 static void report_values(const SemanticProgram *program, const int64_t *values)
 {
     size_t i;
@@ -47,6 +29,19 @@ static void report_values(const SemanticProgram *program, const int64_t *values)
         fputs("  ", stderr); fwrite(program->source + name.offset, 1, name.length, stderr);
         fputs(" = ", stderr); (void)output_write_value(stderr, program, i, values[i]); fputc('\n', stderr);
     }
+}
+
+static void report_counterexample(const SemanticProgram *program, const Fsm *fsm, size_t state)
+{
+    char *letters; size_t length;
+    if (!verification_witness(fsm, state, &letters, &length)) {
+        fputs("  Counterexample unavailable: unable to construct witness\n", stderr); return;
+    }
+    fputs("  Counterexample input: \"", stderr);
+    if (length) fwrite(letters, 1, length, stderr);
+    fprintf(stderr, "\"\n  State: %zu\n", state);
+    report_values(program, fsm->states.states[state].values);
+    free(letters);
 }
 
 static void report_path(const char *label, const char *letters, size_t length)
@@ -211,7 +206,7 @@ int main(int argc, char **argv)
                 run_error.message = source_tracing.evaluation_error.message;
             } else if (trace_source && source_tracing.error == SOURCE_TRACE_MISMATCH) {
                 run_error.kind = RUN_ERROR_INPUT; run_error.message = "internal error: source trace replay differs from FSM transition";
-            } else if (observers.trace_failed && tracing.witness_allocation_failed) {
+            } else if (observers.trace_failed && observers.trace && observers.trace->witness_allocation_failed) {
                 run_error.kind = RUN_ERROR_MEMORY; run_error.message = "out of memory while building verification witness";
             } else run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
         }

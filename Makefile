@@ -111,11 +111,11 @@ build/test/generate_turnstile: $(FSM_SOURCES) $(FSM_HEADERS) tests/integration/g
 
 build/test/fslc_fault: $(COMPILER_SOURCES) $(COMPILER_HEADERS) tests/integration/output_fault.c
 	@mkdir -p build/test
-	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -DFSL_OUTPUT_TESTING -DFSL_VERIFICATION_TESTING -Iinclude $(COMPILER_SOURCES) tests/integration/output_fault.c $(LDFLAGS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -DFSL_OUTPUT_TESTING -DFSL_STATE_STORE_TESTING -Iinclude $(COMPILER_SOURCES) tests/integration/output_fault.c $(LDFLAGS) $(LDLIBS) -o $@
 
 build/sanitize/fslc_fault: $(COMPILER_SOURCES) $(COMPILER_HEADERS) tests/integration/output_fault.c
 	@mkdir -p build/sanitize
-	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_OUTPUT_TESTING -DFSL_VERIFICATION_TESTING -Iinclude $(COMPILER_SOURCES) tests/integration/output_fault.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_OUTPUT_TESTING -DFSL_STATE_STORE_TESTING -Iinclude $(COMPILER_SOURCES) tests/integration/output_fault.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
 build/sanitize/test_fsm: $(FSM_SOURCES) $(FSM_HEADERS) tests/unit/test_fsm.c
 	@mkdir -p build/sanitize
@@ -139,11 +139,11 @@ build/sanitize/test_highlight: src/highlight.c include/highlight.h tests/unit/te
 
 build/test/test_verification: $(FSM_SOURCES) src/verification.c $(FSM_HEADERS) include/verification.h tests/unit/test_verification.c
 	@mkdir -p build/test
-	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -DFSL_VERIFICATION_TESTING -Iinclude $(FSM_SOURCES) src/verification.c tests/unit/test_verification.c $(LDFLAGS) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -DFSL_STATE_STORE_TESTING -Iinclude $(FSM_SOURCES) src/verification.c tests/unit/test_verification.c $(LDFLAGS) $(LDLIBS) -o $@
 
 build/sanitize/test_verification: $(FSM_SOURCES) src/verification.c $(FSM_HEADERS) include/verification.h tests/unit/test_verification.c
 	@mkdir -p build/sanitize
-	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_VERIFICATION_TESTING -Iinclude $(FSM_SOURCES) src/verification.c tests/unit/test_verification.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_STATE_STORE_TESTING -Iinclude $(FSM_SOURCES) src/verification.c tests/unit/test_verification.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
 build/test/test_diagnostics: src/diagnostics.c include/diagnostics.h tests/unit/test_diagnostics.c
 	@mkdir -p build/test

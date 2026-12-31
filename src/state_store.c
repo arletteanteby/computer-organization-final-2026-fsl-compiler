@@ -48,9 +48,9 @@ int state_store_find_or_add(StateStore *store, const int64_t *values,
     return 1;
 }
 
-#ifdef FSL_VERIFICATION_TESTING
+#ifdef FSL_STATE_STORE_TESTING
 static int fail_next_allocation;
-void verification_test_fail_next_allocation(void) { fail_next_allocation = 1; }
+void state_store_test_fail_next_witness_allocation(void) { fail_next_allocation = 1; }
 #endif
 
 int state_store_witness(const StateStore *store, size_t state, char append, char **letters, size_t *length)
@@ -67,7 +67,7 @@ int state_store_witness(const StateStore *store, size_t state, char append, char
     if (cursor != 0) return 0;
     if (append && n == SIZE_MAX) return 0;
     if (n || append) {
-#ifdef FSL_VERIFICATION_TESTING
+#ifdef FSL_STATE_STORE_TESTING
         if (fail_next_allocation || getenv("FSL_TEST_FAIL_WITNESS_ALLOC")) {
             fail_next_allocation = 0; return 0;
         }

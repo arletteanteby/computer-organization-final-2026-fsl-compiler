@@ -36,8 +36,10 @@ int regex_minimize(const Regex *original, Regex *minimized)
     int have_accepting = 0, have_rejecting = 0;
     memset(minimized, 0, sizeof(*minimized));
     if (!n || !original->transitions || !original->accepting) return 0;
-    queue = allocate(n, sizeof(*queue)); blocks = allocate(n, sizeof(*blocks));
-    next = allocate(n, sizeof(*next)); representative = allocate(n, sizeof(*representative));
+    queue = allocate(n, sizeof(*queue));
+    blocks = allocate(n, sizeof(*blocks));
+    next = allocate(n, sizeof(*next));
+    representative = allocate(n, sizeof(*representative));
     ids = allocate(n, sizeof(*ids));
     if (!queue || !blocks || !next || !representative || !ids) goto fail;
     for (i = 0; i < n; i++) blocks[i] = SIZE_MAX;
@@ -93,9 +95,18 @@ int regex_minimize(const Regex *original, Regex *minimized)
         for (letter = 0; letter < 26; letter++)
             minimized->transitions[i][letter] = ids[blocks[original->transitions[s][letter]]];
     }
-    free(queue); free(blocks); free(next); free(representative); free(ids);
+    free(queue);
+    free(blocks);
+    free(next);
+    free(representative);
+    free(ids);
     return 1;
 fail:
-    free(queue); free(blocks); free(next); free(representative); free(ids);
-    regex_free(minimized); return 0;
+    free(queue);
+    free(blocks);
+    free(next);
+    free(representative);
+    free(ids);
+    regex_free(minimized);
+    return 0;
 }

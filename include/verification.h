@@ -18,8 +18,5 @@ int verification_check(const AstNode *statement, const SemanticProgram *program,
 /* Allocate a shortest path of exactly *length bytes, or NULL for state 0.
  * Caller frees *letters; failure leaves it NULL. */
 int verification_witness(const Fsm *fsm, size_t state, char **letters, size_t *length);
-#ifdef FSL_VERIFICATION_TESTING
-void verification_test_fail_next_allocation(void);
-#endif
 
 #endif

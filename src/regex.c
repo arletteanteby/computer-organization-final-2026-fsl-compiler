@@ -179,7 +179,9 @@ static int subset_grow(SubsetTable *table, unsigned char *const *sets, size_t le
         while (slots[pos]) pos = (pos + 1) % capacity;
         slots[pos] = entry;
     }
-    free(table->slots); table->slots = slots; table->capacity = capacity;
+    free(table->slots);
+    table->slots = slots;
+    table->capacity = capacity;
     return 1;
 }
 
@@ -257,13 +259,21 @@ int regex_compile_detailed(const char *pattern, size_t length, Regex *result,
     }
     result->count = count; memcpy(result->alphabet, p.alphabet, 26);
     for (i = 0; i < count; i++) free(sets[i]);
-    free(table.slots); free(sets); free(p.states); return 1;
+    free(table.slots);
+    free(sets);
+    free(p.states);
+    return 1;
 memory:
     p.memory_error = 1; fail(&p, "out of memory compiling pattern");
 failure:
     *offset = p.error_pos; *message = p.error; *memory_error = p.memory_error;
-    free(next); for (i = 0; i < count; i++) free(sets[i]);
-    free(table.slots); free(sets); free(p.states); regex_free(result); return 0;
+    free(next);
+    for (i = 0; i < count; i++) free(sets[i]);
+    free(table.slots);
+    free(sets);
+    free(p.states);
+    regex_free(result);
+    return 0;
 }
 
 int regex_compile(const char *pattern, size_t length, Regex *result,

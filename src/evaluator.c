@@ -6,14 +6,19 @@ static int error_at(const AstNode *n, EvalError *error, const char *message)
 {
     Token t = n->kind == AST_BINARY || n->kind == AST_UNARY ? n->as.op :
               n->kind == AST_NUMBER || n->kind == AST_NAME || n->kind == AST_BOOLEAN ? n->as.text : n->as.location;
-    error->line = t.line; error->column = t.column; error->message = message;
+    error->line = t.line;
+    error->column = t.column;
+    error->message = message;
     return 0;
 }
 
 int evaluate_expression(const AstNode *n, const char *source, const int64_t *values,
                         int64_t *result, EvalError *error)
 {
-    int64_t a, b; const AstNode *left; TokenKind op; size_t i;
+    int64_t a, b;
+    const AstNode *left;
+    TokenKind op;
+    size_t i;
     if (n->kind == AST_CONST_VALUE || n->kind == AST_INTEGER_VALUE || n->kind == AST_ENUM_VALUE) { *result = n->constant_value; return 1; }
     if (n->kind == AST_NUMBER) {
         uint64_t value = 0;
@@ -102,16 +107,23 @@ static int execute_block(const SemanticProgram *p, const AstNode *block, int64_t
             EvalEvent event = {0};
             if (!evaluate_expression(first->next_sibling, p->source, values, &value, error)) return 0;
             values[first->register_id] = reg->type == VALUE_INTEGER ? wrap(value, reg->low, reg->high) : value;
-            event.kind = EVAL_ASSIGNMENT; event.statement = statement; event.depth = depth;
-            event.register_id = first->register_id; event.before = before;
-            event.raw = value; event.after = values[first->register_id];
+            event.kind = EVAL_ASSIGNMENT;
+            event.statement = statement;
+            event.depth = depth;
+            event.register_id = first->register_id;
+            event.before = before;
+            event.raw = value;
+            event.after = values[first->register_id];
             emit(observer, context, failed, &event);
         } else {
             const AstNode *body = first->next_sibling;
             EvalEvent event = {0};
             if (!evaluate_expression(first, p->source, values, &value, error)) return 0;
-            event.kind = EVAL_CONDITION; event.statement = statement; event.depth = depth;
-            event.after = !!value; event.branch = value ? 1 : body->next_sibling ? 0 : -1;
+            event.kind = EVAL_CONDITION;
+            event.statement = statement;
+            event.depth = depth;
+            event.after = !!value;
+            event.branch = value ? 1 : body->next_sibling ? 0 : -1;
             emit(observer, context, failed, &event);
             if (value) { if (!execute_block(p, body, values, error, observer, context, failed, depth + 1)) return 0; }
             else if (body->next_sibling && !execute_block(p, body->next_sibling->first_child, values, error, observer, context, failed, depth + 1)) return 0;
@@ -125,7 +137,8 @@ int evaluate_handler_observed(const SemanticProgram *p, const int64_t *input,
                               EvalObserver observer, void *context, int *observer_failed)
 {
     const AstNode *handler;
-    error->line = error->column = 1; error->message = NULL;
+    error->line = error->column = 1;
+    error->message = NULL;
     if (letter < 'a' || letter > 'z') { error->message = "input must be a lowercase letter"; return 0; }
     if (p->count) memcpy(output, input, p->count * sizeof(*output));
     handler = p->handlers[(size_t)(letter - 'a')];
