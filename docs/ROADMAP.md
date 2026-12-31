@@ -72,11 +72,12 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 | Status | Idea, reason for deferral, and conditions for reconsideration |
 |---|---|
 | Planned, not implemented | **General constant folding:** simplify safe constant expressions after type checking. Reuse checked evaluation, preserve source locations and short-circuit behavior, and leave potentially failing expressions unevaluated when reachability is unknown. Compare folded programs with equivalent literals and test overflow, guarded division and skipped branches. Named constant initializers already evaluate at compile time; that is not a general folding pass. |
-| Deferred | **Hash-based state lookup:** linear comparison is simple and sufficient under 100 transitions. Reconsider if a supported simulator/format permits much larger state spaces; preserve exact equality, BFS discovery order, stable IDs, failure handling and collision tests. |
+| Deferred | **Hash-based combined-FSM state lookup:** linear comparison is simple and sufficient under 100 transitions. Reconsider if a supported simulator/format permits much larger state spaces; preserve exact equality, BFS discovery order, stable IDs, failure handling and collision tests. |
 | Deferred | **Mixed-radix configuration encoding and bit packing:** reduce storage/comparison overhead, but require bounds checks, encoding design and care with matcher IDs. Measure before adopting and compare generated machines with the array representation. |
 | Deferred | **Arenas or other allocation strategies:** individual AST nodes have simple ownership and error cleanup. Consider arenas only if measured allocation overhead justifies changing lifetimes; test partial failures and cleanup. |
 | Deferred | **Final combined-FSM minimization:** could reduce transitions but changes observable state identities and default BFS numbering. Preserve register observations and default specification behavior; design an opt-in mode and prove equivalence before considering it. |
 | Deferred / not planned | **Lazy DFA construction:** build matcher states only as needed. Eager construction is simpler and full BFS often needs reachable matcher states anyway. Reconsider only if measured eager state growth is a practical problem; test determinism and resource failures. |
+| Completed | **Regex subset hashing:** open addressing and exact equality accelerate subset lookup without changing discovery order. Combined-FSM lookup remains linear. |
 | Completed | **Individual regex DFA minimization:** Moore refinement is implemented as opt-in `--minimize`; it is distinct from final FSM minimization. |
 
 ## Alternative architectural approaches

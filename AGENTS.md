@@ -52,7 +52,7 @@ The [professor's simulator](https://github.com/ashamash/fsm) is a separate Git r
 
 - Start with the unmodified simulator, Makefile and test harness. Keep the simulator outside this repository.
 - Follow the ownership rules in `docs/ARCHITECTURE.md`. Document who frees each allocation and what happens if allocation fails. Avoid pointers into arrays that can move during growth.
-- Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Optional regex DFA minimization is implemented; defer arenas, hashing and final FSM minimization unless approved.
+- Use tagged unions for AST nodes, numeric register IDs and a direct table for lowercase handlers. Regex subset hashing and optional DFA minimization are implemented; defer arenas, combined-FSM state hashing and final FSM minimization unless approved.
 - For each milestone, explain the design, implement one component, run focused tests, fix failures, walk through the result with Arlette, then rerun the relevant regression suite before proposing a commit.
 - Use C unit tests and shell integration tests. Check exact output, simulator compatibility, error cases and preservation of existing outputs. If Ada or the simulator is unavailable, identify the checks still outstanding.
 

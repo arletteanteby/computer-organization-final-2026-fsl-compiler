@@ -39,6 +39,7 @@ checks. No simulator source or fixture is copied into this repository.
 | `tests/unit/test_lexer.c` | Tokens, locations, keywords and operators; invalid characters, strings, patterns and punctuation. |
 | `tests/unit/test_parser.c` | Declarations, nested blocks, expression precedence, AST printing, malformed grammar/run items and top-level run boundaries. |
 | `tests/unit/test_semantic.c` | Name resolution, duplicate and undeclared names, types, constants, read-only targets, handler errors, shorthand normalization, sequential evaluation, wrapping and checked arithmetic. Tests include overflow, zero divisors, signed division/remainder and short-circuiting. |
+| `tests/unit/test_regex_subsets.c` | Forced collisions, wraparound, zero/empty subsets, resize stability and table-allocation failure cleanup. |
 | `tests/unit/test_regex.c` | Matching and malformed patterns; minimization on constructed and compiled DFAs; start acceptance, dead and unreachable states, single/all-accepting/all-rejecting cases; injected minimizer allocation failures. |
 | `tests/unit/test_fsm.c` | State-store equality and growth, BFS reachability, exact turnstile numbering, sorted alphabets, empty alphabets, hidden matcher progress, matcher-before-handler ordering, multiple matchers, wildcard alphabet and transition limits. |
 | `tests/unit/test_run.c` | Run expansion, nested and zero repeats, empty input, false assertions and oversized counts. |
@@ -237,3 +238,13 @@ checked independently of the unmodified 100-transition simulator.
 `sh tests/integration/header_dependencies.sh` checks indirect-header rebuilds
 and unchanged incremental builds. Graphviz allocation-failure tests cover
 both scratch arrays with existing outputs and rollback.
+
+## Regex subset lookup
+
+The subset unit tests force every key to the same hash, test bounded probing
+and failure at initialization and successive resizes, then compare a complete
+DFA with normal hashing. `tests/integration/regex_baseline.sh` accepts four
+explicit baseline/candidate compiler and DFA-dump paths and compares complete
+DFA tables, all generated output formats, traces and verification failures.
+The baseline executable is built temporarily from the previous commit rather
+than retained as a second production implementation.

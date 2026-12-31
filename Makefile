@@ -54,6 +54,14 @@ build/sanitize/test_regex: src/regex.c src/regex_minimize.c include/regex.h test
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_REGEX_MINIMIZE_TESTING -Iinclude src/regex.c src/regex_minimize.c tests/unit/test_regex.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
+build/test/test_regex_subsets: src/regex.c include/regex.h tests/unit/test_regex_subsets.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -DFSL_REGEX_TESTING -Iinclude tests/unit/test_regex_subsets.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_regex_subsets: src/regex.c include/regex.h tests/unit/test_regex_subsets.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -DFSL_REGEX_TESTING -Iinclude tests/unit/test_regex_subsets.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
 build/test/test_lexer: src/lexer.c include/lexer.h tests/unit/test_lexer.c
 	@mkdir -p build/test
 	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -Iinclude src/lexer.c tests/unit/test_lexer.c $(LDFLAGS) $(LDLIBS) -o $@
@@ -157,7 +165,7 @@ build/sanitize/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADER
 
 # All binaries share the same header dependencies, including indirect includes.
 ALL_BINARIES = fslc build/debug/fslc build/sanitize/fslc \
-    build/test/test_regex build/sanitize/test_regex \
+    build/test/test_regex build/sanitize/test_regex build/test/test_regex_subsets build/sanitize/test_regex_subsets \
     build/test/test_lexer build/sanitize/test_lexer \
     build/test/test_parser build/sanitize/test_parser build/test/print_ast \
     build/test/test_semantic build/sanitize/test_semantic \
@@ -177,10 +185,11 @@ ifeq ($(wildcard $(CONFIG_STAMP)),)
 endif
 $(ALL_BINARIES): $(COMPILER_HEADERS) $(CONFIG_STAMP)
 
-test: build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+test: build/test/test_regex_subsets build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_regex_subsets build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_regex_subsets
 	@./build/sanitize/test_source_trace
 	@./build/sanitize/test_diagnostics
 	@./build/sanitize/test_verification

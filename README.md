@@ -117,6 +117,11 @@ selected. It does not minimize the final combined FSM or raise the simulator's
 100-transition limit. `--pretty` can be used independently or with `--minimize`;
 it groups visual edges without minimizing the machine.
 
+Regex compilation uses an open-addressed hash table to reuse previously found
+NFA subsets. It still compares each candidate subset exactly and assigns DFA
+IDs in discovery order. Hashing reduces expected lookup work but does not remove the possible
+exponential growth of the DFA. The combined FSM state store remains linear.
+
 ### Enumerated registers
 
 An enum register has its own domain of symbolic values:

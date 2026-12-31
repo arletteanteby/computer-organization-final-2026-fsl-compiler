@@ -157,7 +157,15 @@ follows those edges until no new state is reached.
 Subset construction treats each reachable NFA-state set as a DFA state. For
 each of 26 letters it finds destinations, takes their epsilon closure, and
 reuses or appends the resulting set. The empty set supplies a dead state when
-reachable. Each `Regex` owns a `count × 26` transition table, an acceptance
+reachable. A private open-addressed table stores DFA IDs plus one, reserving
+zero for an empty slot. A 64-bit FNV-1a hash covers the subset bytes; linear
+probing resolves collisions and `memcmp` establishes exact equality. Before
+insertion would exceed 75% occupancy, capacity doubles and existing IDs are
+rehashed into a newly allocated table. State numbering follows subset discovery,
+never table iteration. The subset array owns each subset; the temporary table
+owns its slots and is freed after construction or failure. Empty subsets and
+DFA ID zero remain valid. The combined FSM store still uses linear lookup.
+Each `Regex` owns a `count × 26` transition table, an acceptance
 array and alphabet metadata. State 0 is the start; its acceptance initializes
 the match register, including empty-string matches such as `a*`. Every input
 advances each DFA and updates the corresponding Boolean before its handler.
@@ -477,7 +485,7 @@ successful output.
 | Semantic names/types | O((D² + E·D)·L + P + B), excluding regex compilation and expression evaluation; enum checks additionally scan members as described above | O(D) register/constant tables plus normalization nodes and enum metadata. Duplicate and name lookups are linear comparisons, not hashes. Constant initializers are also evaluated. |
 | Expression/handler evaluation | O(nodes actually visited) | O(expression/block recursion depth); short-circuiting can skip subtrees. |
 | Thompson NFA | O(p) amortized for pattern length `p` | O(p) NFA and parser stack; NFA state count `N=O(p)`. |
-| DFA subset construction | O(k·Dfa·(N² + Dfa·N + Dfa)) for `k=26`, `Dfa` discovered subsets | O(Dfa·N + k·Dfa + N). Repeated-scan closure can take O(N²); sets are compared linearly and table reallocations can copy rows. `Dfa` may be exponential in `N`. |
+| DFA subset construction | Expected O(k·Dfa·N² + k·Dfa²) under well-distributed hashes; worst-case O(k·Dfa·(N² + Dfa·N + Dfa)) | O(Dfa·N + k·Dfa + N), including O(Dfa) hash slots. A lookup hashes O(N) bytes; collisions require exact O(N) comparisons and can yield O(Dfa·N) lookup. Doubling costs O(Dfa·N) per resize, amortized O(N) per insertion. Repeated-scan closure can take O(N²), and exact-sized DFA table reallocations can copy rows. `Dfa` can be exponential in `N`. |
 | Moore minimization | O(n + k·r³) | O(n) temporary arrays and O(k·r) new table for `n` input states and `r≤n` reachable states. |
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
