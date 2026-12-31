@@ -174,17 +174,40 @@ Step 1 | 'h' (Hunger) | State 0 -> 2
   condition: FAITHFUL -> COMPLAINING
 
 Step 3 | 'm' (Manna) | State 0 -> 0
-  Self-loop; no register changes
+  Self-loop; no net register changes
 ```
 
 The trace includes initial and final visible values, net changes per input,
 input descriptions, matcher progress and evaluated assertion results. It
 follows the actual run, not BFS discovery. A state change with unchanged
 visible values may indicate hidden regex progress; it is not a self-loop.
-Tracing does not show intermediate assignments inside a handler. A missing run
+In that case, “no net visible register changes” also describes only the
+starting and ending values.
+Ordinary tracing does not show intermediate assignments inside a handler; a
+self-loop can still execute statements that restore the original values. A missing run
 is reported explicitly. A false assertion and an assertion evaluation error
 are labeled separately; either retains the preceding trace and prevents output
 publication. An observer output failure also stops compilation.
+
+### Source-level execution tracing
+
+Use `./fslc --trace-source examples/maasrot.fsl` for the ordinary execution
+summary plus the actual handler's executed statements. The trace shows matcher
+updates before each handler, condition results and selected branches, and each
+assignment's original source text and before/after value. Integer assignments
+that wrap identify the register's range. Missing handlers and self-loops are
+explicit. Matchers whose visible value is unchanged can still report hidden
+progress changes. `--trace-source` writes to stderr and can be combined with
+`--trace`, `--pretty`, `--highlight` and `--minimize`; adding `--trace` does
+not duplicate the detailed trace. No additional output files are created.
+
+BFS generates the complete FSM first. During the actual run, detailed tracing
+replays each handler using the same evaluator and matcher updates, then checks
+all replayed values—including hidden matcher progress—against the stored FSM
+destination. Verification witnesses are not replayed. Original statement
+spans borrow the source buffer, so shorthand such as `grain -= kohen` remains
+visible after normalization. Ordinary `--trace` still reports net transition
+changes when used alone.
 
 ### Execution highlighting
 
@@ -312,8 +335,7 @@ machine alphabet; patterns, handlers and run strings otherwise contribute their
 literal letters. Regex DFA construction is eager and may grow rapidly for some
 patterns. Expanded runs are held in memory. Register bounds are nonnegative
 integer literals, and arithmetic intermediates are checked signed 64-bit values;
-unary minus and regex escaping are not supported. General constant folding and
-source-level statement tracing are not implemented. Output replacement uses four separate
+unary minus and regex escaping are not supported. General constant folding is not implemented. Output replacement uses four separate
 file operations, or up to six with both optional diagrams, so rollback is best effort if a later
 operation fails.
 

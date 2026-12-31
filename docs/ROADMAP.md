@@ -57,10 +57,10 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 
 | Status and idea | Purpose, proposed behavior and modules | Data, dependencies, edge cases and tests | Tradeoff and educational value |
 |---|---|---|---|
-| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting is a separate implemented option; statement tracing remains optional. |
+| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting and source-level tracing are separate implemented options. |
 | Completed — Graphviz path highlighting | `--highlight` shows the actual run while retaining the complete FSM. | A bounded observer counts transitions and visits; optional output is staged with existing files. | Grouped edges distinguish executed letters and individual frequencies. |
-| Completed — transition frequencies | The highlighting collector counts each executed FSM transition. | Counts appear in highlighted labels and contribute to run coverage. | Source-level tracing remains a separate optional feature. |
-| Optional — source-level tracing | Explain executed source statements and selected branches, not BFS exploration; extend evaluator, AST metadata and run reporting. | Depends on preserving source spans through normalization and mapping each actual step to statements. Test nested conditions, short-circuiting, shorthand and revisits. Trace storage needs explicit lifetime. | High effort; strong presentation value, but instrumentation can complicate a readable evaluator. |
+| Completed — transition frequencies | The highlighting collector counts each executed FSM transition. | Counts appear in highlighted labels and contribute to run coverage. | Source-level tracing is a separate implemented feature. |
+| Completed — source-level tracing | Replay actual handlers through the shared evaluator and report executed statements and selected branches. | Parser spans preserve original syntax; reusable replay buffers and matcher updates are compared with stored FSM destinations. | Optional observer events are streamed; ordinary tracing and BFS remain separate. |
 | Completed — enhanced diagnostics | Source excerpts and explicit categories, shortest evaluation-failure inputs, and register snapshots. | BFS parent links and failure-only context preserve execution semantics. | A shared renderer and witness helper avoid duplicated reconstruction. |
 | Completed — reachability verification | `verify reachable` and `verify always` check stored reachable configurations without a run; `assert final` retains the assignment's run requirement. | BFS parents provide shortest witnesses and counterexamples; `--trace` reports successful details. | State predicates do not add temporal logic or alter the actual run. |
 | Optional — `else if` | Express condition chains, potentially lowering to nested conditionals in parser/AST. Exact grammar and source locations need review. | Preserve evaluation order and diagnostic locations; check nested else association, multiline input and short-circuit behavior. Own any new AST nodes under existing tree rules. | Low–medium effort; readable programs, modest algorithmic novelty. |
@@ -167,8 +167,7 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 ## Suggested optional implementation order
 
 After required submission verification, a possible sequence is: (1) safe
-constant folding; (2) `else if` for syntax practice; (3) source tracing for
-deeper compiler work; and (4) `switch` or
+constant folding; (2) `else if` for syntax practice; and (3) `switch` or
 performance restructuring only if a
 specific use case justifies their complexity. This order is **optional** and
 not a commitment to implement any feature. Define syntax, ownership, tests and

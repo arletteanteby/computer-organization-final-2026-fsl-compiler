@@ -7,8 +7,8 @@ FSM_BIN ?= $(FSM_DIR)/fsm
 
 all: fslc
 
-COMPILER_SOURCES = src/diagnostics.c src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c src/trace.c src/highlight.c src/verification.c
-COMPILER_HEADERS = include/diagnostics.h include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h include/trace.h include/highlight.h include/verification.h
+COMPILER_SOURCES = src/source_trace.c src/diagnostics.c src/main.c src/lexer.c src/parser.c src/ast.c src/semantic.c src/regex.c src/regex_minimize.c src/evaluator.c src/state_store.c src/fsm.c src/run.c src/output.c src/trace.c src/highlight.c src/verification.c
+COMPILER_HEADERS = include/source_trace.h include/diagnostics.h include/lexer.h include/parser.h include/ast.h include/semantic.h include/regex.h include/evaluator.h include/state_store.h include/fsm.h include/run.h include/output.h include/trace.h include/highlight.h include/verification.h
 
 fslc: $(COMPILER_SOURCES) $(COMPILER_HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(COMPILER_SOURCES) $(LDFLAGS) $(LDLIBS) -o $@
@@ -123,10 +123,21 @@ build/sanitize/test_diagnostics: src/diagnostics.c include/diagnostics.h tests/u
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/diagnostics.c tests/unit/test_diagnostics.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
-test: build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+SOURCE_TRACE_TEST_SOURCES = $(FSM_SOURCES) src/source_trace.c src/output.c
+
+build/test/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADERS) tests/unit/test_source_trace.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SOURCE_TRACE_TEST_SOURCES) tests/unit/test_source_trace.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADERS) tests/unit/test_source_trace.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(SOURCE_TRACE_TEST_SOURCES) tests/unit/test_source_trace.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
+test: build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_source_trace
 	@./build/sanitize/test_diagnostics
 	@./build/sanitize/test_verification
 	@./build/sanitize/test_highlight
@@ -151,6 +162,7 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/highlight.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/verification.sh
 	@sh tests/integration/diagnostics.sh
+	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/source_trace.sh
 
 check: test simulator-check
 

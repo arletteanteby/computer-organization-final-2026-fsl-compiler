@@ -136,6 +136,19 @@ static AstNode *expression(Parser *p, int min_precedence)
     return left;
 }
 
+/* Capture the last consumed non-newline token before normalization. */
+static void statement_span(Parser *p, AstNode *n, Token start)
+{
+    size_t pos = p->pos;
+    if (!n || p->failed) return;
+    while (pos && p->tokens->items[pos - 1].kind == TOK_NEWLINE) pos--;
+    if (pos) {
+        Token end = p->tokens->items[pos - 1];
+        n->source_offset = start.offset;
+        n->source_length = end.offset + end.length - start.offset;
+    }
+}
+
 static AstNode *block(Parser *p);
 
 static AstNode *statement(Parser *p)
@@ -147,6 +160,7 @@ static AstNode *statement(Parser *p)
         take(p);
         n = node(p, AST_IF, start);
         add(n, expression(p, 1));
+        statement_span(p, n, start);
         add(n, block(p));
         saved = p->pos;
         newlines(p);
@@ -175,6 +189,7 @@ static AstNode *statement(Parser *p)
             } else fail(p, "expected assignment operator");
             if (!p->failed) add(n, expression(p, 1));
         }
+        statement_span(p, n, start);
         return n;
     }
     fail(p, "expected assignment or 'if'");
@@ -314,6 +329,7 @@ int parse_program(const TokenList *tokens, AstNode **root, ParseError *error)
             if (is(&p, TOK_FINAL)) take(&p);
             else fail(&p, "expected 'final' after 'assert'");
             if (!p.failed) add(assertion, expression(&p, 1));
+            if (assertion) statement_span(&p, assertion, assertion->as.location);
         } else if (contextual(&p, "verify")) {
             AstNode *verification = node(&p, AST_VERIFY_REACHABLE, take(&p));
             add(program, verification); phase = 2;

@@ -27,6 +27,38 @@ void fsm_error_free(FsmError *error)
     error->witness = NULL; error->values = NULL;
 }
 
+int fsm_evaluate_transition(const SemanticProgram *program, const int64_t *source,
+                            char letter, int64_t *updated, int64_t *next,
+                            EvalError *error, EvalObserver observer, void *context,
+                            int *observer_failed)
+{
+    size_t j, count = program->count + program->matcher_count;
+    EvalEvent event = {0};
+    if (letter < 'a' || letter > 'z') return -1;
+    if (count) memcpy(updated, source, count * sizeof(*updated));
+    for (j = 0; j < program->count; j++) {
+        const Register *reg = &program->registers[j];
+        if (reg->readonly) {
+            size_t slot = program->count + reg->matcher_index;
+            size_t current = (size_t)updated[slot];
+            size_t target = reg->matcher.transitions[current][(size_t)(letter - 'a')];
+            if (target > INT64_MAX) return -1;
+            updated[slot] = (int64_t)target;
+            updated[j] = reg->matcher.accepting[target];
+            event.kind = EVAL_MATCH; event.register_id = j; event.before = source[j];
+            event.after = updated[j]; event.hidden_changed = current != target;
+            if (observer && !*observer_failed && !observer(context, &event)) *observer_failed = 1;
+        }
+    }
+    memset(&event, 0, sizeof(event)); event.kind = EVAL_HANDLER; event.letter = letter;
+    event.statement = program->handlers[(size_t)(letter - 'a')];
+    if (observer && !*observer_failed && !observer(context, &event)) *observer_failed = 1;
+    if (!evaluate_handler_observed(program, updated, letter, next, error, observer, context, observer_failed)) return 0;
+    if (program->matcher_count)
+        memcpy(next + program->count, updated + program->count, program->matcher_count * sizeof(*next));
+    return 1;
+}
+
 int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                  Fsm *result, FsmError *error)
 {
@@ -66,20 +98,11 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
             if (result->transition_count == FSM_MAX_TRANSITIONS) {
                 error->message = "machine needs more than 100 transitions"; goto fail;
             }
-            /* Update every matcher before the handler reads visible values. */
-            if (value_count) memcpy(updated, result->states.states[state].values, value_count * sizeof(*updated));
-            for (j = 0; j < program->count; j++) {
-                const Register *reg = &program->registers[j];
-                if (reg->readonly) {
-                    size_t slot = program->count + reg->matcher_index;
-                    size_t current = (size_t)updated[slot];
-                    size_t target = reg->matcher.transitions[current][i];
-                    if (target > INT64_MAX) goto memory_error;
-                    updated[slot] = (int64_t)target;
-                    updated[j] = reg->matcher.accepting[target];
-                }
-            }
-            if (!evaluate_handler(program, updated, letter, next, &eval)) {
+            int observed_failed = 0;
+            int transition = fsm_evaluate_transition(program, result->states.states[state].values,
+                                                     letter, updated, next, &eval, NULL, NULL, &observed_failed);
+            if (transition < 0) goto memory_error;
+            if (!transition) {
                 error->line = eval.line; error->column = eval.column; error->message = eval.message;
                 error->category = DIAG_EVALUATION; error->handler = letter;
                 error->has_witness = state_store_witness(&result->states, state, letter,
@@ -87,8 +110,6 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                 error->values = next; next = NULL;
                 goto fail;
             }
-            if (program->matcher_count)
-                memcpy(next + program->count, updated + program->count, program->matcher_count * sizeof(*next));
             if (!state_store_find_or_add(&result->states, next, state, letter, &id, &added)) goto memory_error;
             result->transitions[result->transition_count++] = (FsmTransition){state, id, letter};
         }

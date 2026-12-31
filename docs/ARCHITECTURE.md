@@ -298,8 +298,10 @@ existing simulation takes O(U·T) transition lookup time; tracing adds O(U·R)
 comparisons plus the bytes printed. It uses O(1) extra storage relative to U,
 in addition to the existing O(U) expanded input buffer. A self-loop has the
 same state ID; hidden matcher progress may change across distinct states whose
-visible register values happen to match. The trace reports net transition
-changes, not intermediate assignments.
+visible register values happen to match. The ordinary trace reports net
+transition changes, not intermediate assignments; a self-loop can execute
+assignments that restore the original configuration. Source-level tracing
+reports each executed assignment and its intermediate values.
 
 ## Output generation
 
@@ -548,3 +550,35 @@ use the memory category; size and filesystem errors use the output category.
 The output publisher owns each successful path until cleanup; a failed helper
 frees its path before returning. Rollback appends recovery details without
 replacing the primary diagnostic category or message.
+
+## Source-level execution tracing
+
+The parser records source byte spans for assignment statements, conditional
+headers and final assertions before semantic normalization. Those slices borrow
+the source buffer; original operators, multiple statements on a line, comments
+and multiline expressions remain available without independent text copies.
+Source and AST remain alive throughout the trace. Embedded line endings and
+control characters are rendered safely; expressions are never reevaluated merely
+to print them.
+
+`fsm_evaluate_transition` is shared by BFS and detailed replay. It copies the
+source configuration, advances match DFAs and visible match values, and invokes
+the same handler evaluator. Optional borrowed evaluator events report match
+updates, handler selection, evaluated conditions and assignments with their
+pre-wrap and final values. A failed observer is suppressed while evaluation
+finishes, preserving any primary evaluation error. With tracing disabled BFS
+passes no observer and the actual run performs no extra handler evaluation.
+
+`source_trace.c` owns two reusable arrays and borrows the program, source,
+FSM and output stream. On each actual run event it streams statement details,
+then compares every visible value and hidden matcher ID against the stored
+destination. A mismatch or trace failure stops compilation before publication.
+It never changes stored states or follows verification witnesses; highlighting
+continues to receive actual run events only. Source trace and ordinary trace
+share run-level reporting, while `--trace` without `--trace-source` is unchanged.
+
+For L run steps, R configuration slots and handler evaluation cost E per step,
+replay adds O(L*(R+E) + output bytes) time, including copies, matcher updates,
+comparison and streaming. Scratch storage is O(R), plus evaluator recursion,
+independent of L and excluding the existing expanded run. Source-span fields
+add O(P) fixed metadata over P AST nodes; no per-step history is retained.

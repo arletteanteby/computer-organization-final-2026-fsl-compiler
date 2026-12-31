@@ -125,7 +125,7 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
         int64_t value; EvalError eval;
         if (item->kind == AST_VERIFY_REACHABLE || item->kind == AST_VERIFY_ALWAYS) {
             VerificationResult verification;
-            event.kind = RUN_VERIFICATION; event.verification_kind = item->kind;
+            event.kind = RUN_VERIFICATION; event.verification_kind = item->kind; event.statement = item;
             event.line = item->as.location.line; event.column = item->as.location.column;
             if (!verification_check(item, program, fsm, &verification, &eval)) {
                 error->kind = RUN_ERROR_EVALUATION;
@@ -153,6 +153,7 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
             continue;
         }
         if (item->kind != AST_ASSERT) continue;
+        event.statement = item;
         if (!evaluate_expression(item->first_child, program->source,
                                  fsm->states.states[result->final_state].values, &value, &eval)) {
             error->kind = RUN_ERROR_EVALUATION;

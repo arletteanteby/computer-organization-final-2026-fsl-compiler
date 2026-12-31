@@ -23,6 +23,7 @@ struct AstNode {
     size_t register_id;
     size_t enum_domain; /* Register ID identifying an enum type. */
     int64_t constant_value; /* Value substituted for a constant or generated literal. */
+    size_t source_offset, source_length; /* Original statement/header slice, borrowed from source. */
     Token update_operator; /* Original assignment operator until normalized. */
     union {
         Token location; /* Constructs whose text is represented by children. */

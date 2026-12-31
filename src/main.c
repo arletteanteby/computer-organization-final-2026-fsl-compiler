@@ -104,9 +104,10 @@ int main(int argc, char **argv)
     FsmError fsm_error; RunError run_error; OutputError output_error;
     AstNode *tree; SemanticProgram program; Fsm fsm; RunResult run;
     Trace tracing;
+    SourceTrace source_tracing;
     ExecutionStats execution;
     Observers observers = {0};
-    int status = 1, minimize = 0, pretty = 0, trace = 0, highlight = 0, options_done = 0, i;
+    int status = 1, minimize = 0, pretty = 0, trace = 0, trace_source = 0, highlight = 0, options_done = 0, i;
     const char *path = NULL;
     DiagnosticCategory load_category;
     int close_error;
@@ -122,6 +123,9 @@ int main(int argc, char **argv)
         } else if (!options_done && strcmp(argv[i], "--trace") == 0) {
             if (trace) { fprintf(stderr, "duplicate option: --trace\n"); goto usage; }
             trace = 1;
+        } else if (!options_done && strcmp(argv[i], "--trace-source") == 0) {
+            if (trace_source) { fprintf(stderr, "duplicate option: --trace-source\n"); goto usage; }
+            trace_source = 1;
         } else if (!options_done && strcmp(argv[i], "--highlight") == 0) {
             if (highlight) { fprintf(stderr, "duplicate option: --highlight\n"); goto usage; }
             highlight = 1;
@@ -180,13 +184,27 @@ int main(int argc, char **argv)
     }
     if (minimize)
         fprintf(stderr, "combined FSM: %zu states, %zu transitions\n", fsm.states.count, fsm.transition_count);
-    if (trace) { trace_init(&tracing, stderr, tree, &program, &fsm); observers.trace = &tracing; }
+    if (trace_source && !source_trace_init(&source_tracing, stderr, &program, &fsm, length)) {
+        diagnostic_render(stderr, path, source, length, 0, 0, DIAG_MEMORY, "out of memory preparing source trace");
+        goto fsm_done;
+    }
+    if (trace || trace_source) {
+        trace_init(&tracing, stderr, tree, &program, &fsm); observers.trace = &tracing;
+        if (trace_source) tracing.source_trace = &source_tracing;
+    }
     if (highlight) { execution_stats_init(&execution); observers.stats = &execution; }
     if (!run_evaluate_observed(tree, &program, &fsm, &run, &run_error,
-                               trace || highlight ? observe_run : NULL,
-                               trace || highlight ? &observers : NULL)) {
+                               trace || trace_source || highlight ? observe_run : NULL,
+                               trace || trace_source || highlight ? &observers : NULL)) {
         if (run_error.kind == RUN_ERROR_OBSERVER) {
-            if (observers.trace_failed && tracing.witness_allocation_failed) {
+            if (trace_source && source_tracing.error == SOURCE_TRACE_EVALUATION) {
+                run_error.kind = RUN_ERROR_EVALUATION;
+                run_error.line = source_tracing.evaluation_error.line;
+                run_error.column = source_tracing.evaluation_error.column;
+                run_error.message = source_tracing.evaluation_error.message;
+            } else if (trace_source && source_tracing.error == SOURCE_TRACE_MISMATCH) {
+                run_error.kind = RUN_ERROR_INPUT; run_error.message = "internal error: source trace replay differs from FSM transition";
+            } else if (observers.trace_failed && tracing.witness_allocation_failed) {
                 run_error.kind = RUN_ERROR_MEMORY; run_error.message = "out of memory while building verification witness";
             } else run_error.message = observers.trace_failed ? "cannot write execution trace" : "cannot collect execution statistics";
         }
@@ -220,6 +238,7 @@ int main(int argc, char **argv)
     }
     run_free(&run);
 fsm_done:
+    if (trace_source) source_trace_free(&source_tracing);
     fsm_free(&fsm);
 semantic_done:
     semantic_free(&program);
@@ -232,6 +251,6 @@ source_done:
     free(source);
     return status;
 usage:
-    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--trace] [--highlight] [--] source.fsl\n", argv[0]);
+    fprintf(stderr, "usage: %s [--minimize] [--pretty] [--trace] [--trace-source] [--highlight] [--] source.fsl\n", argv[0]);
     return 1;
 }

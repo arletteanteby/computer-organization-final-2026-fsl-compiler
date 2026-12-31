@@ -28,6 +28,7 @@ typedef struct {
     char input;
     int has_run;
     RunAssertionStatus assertion_status;
+    const AstNode *statement; /* Borrowed during assertion/verification event. */
     AstKind verification_kind;
     size_t verification_state, verified_count;
 } RunEvent;

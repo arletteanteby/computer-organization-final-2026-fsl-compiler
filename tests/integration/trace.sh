@@ -44,13 +44,13 @@ for name in desert shofar maasrot; do
     verify_path "$name" "$steps"
 done
 grep -F "Step 1 | 'h' (Hunger) | State 0 -> 2" "$tmp/desert.trace" >/dev/null
-grep -F 'Self-loop; no register changes' "$tmp/desert.trace" >/dev/null
+grep -F 'Self-loop; no net register changes' "$tmp/desert.trace" >/dev/null
 grep -F 'condition: FORGIVEN -> PUNISHED' "$tmp/desert.trace" >/dev/null
 grep -F '  condition = PUNISHED' "$tmp/desert.trace" >/dev/null
 grep -Fx 'Final state: 4' "$tmp/desert.trace" >/dev/null
 grep -F 'Assertions passed: 1' "$tmp/desert.trace" >/dev/null
 grep -F 'Hidden matcher progress changed: complete' "$tmp/shofar.trace" >/dev/null
-grep -F 'No visible register changes' "$tmp/shofar.trace" >/dev/null
+grep -F 'No net visible register changes' "$tmp/shofar.trace" >/dev/null
 grep -F 'complete: false -> true' "$tmp/shofar.trace" >/dev/null
 awk '/^  complete: false -> true$/ { if (getline > 0 && $0 == "  Hidden matcher progress changed: complete") found=1 } END { if (!found) exit 1 }' "$tmp/shofar.trace"
 grep -F '  step = FINISHED' "$tmp/maasrot.trace" >/dev/null
@@ -112,7 +112,7 @@ cp "$tmp/nested.fsl" "$tmp/-nested.fsl"
 grep -F 'Inputs: 8' "$tmp/dash.trace" >/dev/null
 "$FSLC_BIN" --trace "$tmp/nested.fsl" 2> "$tmp/nested.trace"
 verify_path nested 8
-test "$(grep -c '^  Self-loop; no register changes$' "$tmp/nested.trace")" -eq 8
+test "$(grep -c '^  Self-loop; no net register changes$' "$tmp/nested.trace")" -eq 8
 grep -F 'Assertions passed: 2' "$tmp/nested.trace" >/dev/null
 cat > "$tmp/empty.fsl" <<'FSL'
 machine empty

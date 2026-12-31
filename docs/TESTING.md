@@ -207,3 +207,21 @@ staging and backup path-allocation and creation failures, tests preservation
 and temporary cleanup, and checks primary-error priority on failed rollback.
 For sanitized fault injection, build `build/sanitize/fslc_fault` and set
 `FSLC_FAULT_BIN` to that binary when running `tests/integration/compiler.sh`.
+
+## Source-level tracing
+
+`test_source_trace` checks observer events, source configuration immutability,
+observer failure and detection of visible and hidden-state replay mismatches.
+`source_trace.sh` checks original normalized statements, wraparound, sequential
+and unchanged assignments, nested branches and short circuiting, match ordering,
+missing handlers, self-loops, source spans, error cleanup and all flag subsets.
+It compares all applicable generated files and simulator output with tracing
+disabled, and checks all three official examples and minimized Shofar. A
+compensating-assignment self-loop checks ordinary net-change wording and
+individual source events, including a state change with hidden matcher progress
+and no net visible change. Allocation, closed-stream, final-assertion and
+verification failures each test all six sentinel outputs, clean directories
+and temporary-file cleanup. Run the
+suite against the sanitized compiler with `FSLC_BIN="$(pwd)/build/sanitize/fslc"`
+and, after building `build/sanitize/fslc_fault`, set `FSLC_FAULT_BIN` to that
+binary for allocation-failure injection.

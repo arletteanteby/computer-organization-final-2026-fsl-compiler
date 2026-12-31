@@ -51,7 +51,7 @@ static int step(Trace *trace, const RunEvent *event)
             fputs(" -> ", out) == EOF || !output_write_value(out, p, i, after[i]) || fputc('\n', out) == EOF) return 0;
     }
     if (!changes) {
-        if (fputs(event->from == event->to ? "  Self-loop; no register changes\n" : "  No visible register changes\n", out) == EOF) return 0;
+        if (fputs(event->from == event->to ? "  Self-loop; no net register changes\n" : "  No net visible register changes\n", out) == EOF) return 0;
     }
     for (i = 0; i < p->count; i++) if (p->registers[i].readonly) {
         size_t slot = p->count + p->registers[i].matcher_index;
@@ -81,11 +81,12 @@ int trace_observe(void *context, const RunEvent *event)
             !token_text(out, trace->program->source, trace->tree->first_child->as.text) || fputc('\n', out) == EOF) return 0;
         if (!event->has_run) return fputs("No run provided.\n", out) != EOF;
         return fprintf(out, "Inputs: %zu\n\nInitial state: 0\n", event->length) >= 0 && all_values(trace, 0);
-    case RUN_STEP: return step(trace, event);
+    case RUN_STEP: return trace->source_trace ? source_trace_step(trace->source_trace, event) : step(trace, event);
     case RUN_END:
         if (!trace->has_run) return 1;
         return fprintf(out, "\nFinal state: %zu\n", event->to) >= 0 && all_values(trace, event->to);
     case RUN_ASSERTION:
+        if (trace->source_trace && !source_trace_assertion(trace->source_trace, event)) return 0;
         if (event->assertion_status == ASSERTION_PASSED) { trace->assertions_passed++; return 1; }
         if (event->assertion_status == ASSERTION_EVALUATION_ERROR) {
             if (fputs("Assertion evaluation error\n", out) == EOF) return 0;
