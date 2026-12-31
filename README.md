@@ -168,6 +168,11 @@ property reports that no state satisfies it. With `--trace`, successful
 verifications show the number of checked states. An empty witness is written as
 `""`. Witnesses are not part of the run, generated inputs or highlighting.
 
+During a run, transitions are found directly in the existing BFS-ordered
+array using a state row and the input letter's alphabet rank. The compiler
+checks the selected record and preserves its transition index for tracing and
+highlighting. This reduces transition lookup to constant time per input.
+
 ### Execution tracing
 
 Use `./fslc --trace examples/desert.fsl` to stream the actual expanded run to

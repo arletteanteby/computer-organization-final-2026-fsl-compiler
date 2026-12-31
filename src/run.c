@@ -110,10 +110,9 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
     event.kind = RUN_START; event.has_run = run != NULL; event.length = result->length;
     if (!notify(observer, context, &event, error)) goto fail;
     for (i = 0; i < result->length; i++) {
-        for (j = 0; j < fsm->transition_count; j++)
-            if (fsm->transitions[j].from == result->final_state &&
-                fsm->transitions[j].input == result->inputs[i]) break;
-        if (j == fsm->transition_count) { error->kind = RUN_ERROR_INPUT; error->message = "run input has no transition"; goto fail; }
+        if (!fsm_lookup_transition(fsm, result->final_state, result->inputs[i], &j)) {
+            error->kind = RUN_ERROR_INPUT; error->message = "run input has no transition"; goto fail;
+        }
         event.kind = RUN_STEP; event.step = i + 1; event.from = result->final_state;
         event.to = fsm->transitions[j].to; event.transition = j; event.input = result->inputs[i];
         result->final_state = fsm->transitions[j].to;

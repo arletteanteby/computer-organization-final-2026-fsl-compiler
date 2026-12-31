@@ -232,14 +232,21 @@ configured limit (100 by default, at most 4,096); exceeding it fails before
 output publication. The error reports alphabet size, discovered states and
 the checked product giving the minimum transitions required for those states;
 BFS may have stopped before discovering all reachable states.
-An empty alphabet leaves one initial state and no transitions.
+An empty alphabet leaves one initial state and no transitions. The FSM also
+stores the alphabet size and a 26-entry alphabet-rank map; rank 26 means absent.
+For alphabet `{a,c,t}`, rank(`c`) is 1, so state 2's `c` transition is at
+index `2*3+1 = 7`. Complete rows follow BFS state order and alphabetical letter
+order; no additional state-by-letter transition table is allocated.
 
 ## Run and assertion evaluation
 
 `run.c` recursively measures the expanded run with overflow checks, allocates
 its input buffer, and expands nested repeats. Zero counts and empty expansions
-are handled without repeating empty output. For each actual input it scans the
-generated transition array to find the next state. It evaluates every final
+are handled without repeating empty output. For each actual input,
+`fsm_lookup_transition` computes `state * alphabet_size + alphabet_rank[input]`
+and returns the existing transition index. It validates the input, alphabet,
+state, table completeness, arithmetic and selected record before use; an
+inconsistent table yields the existing missing-transition error. It evaluates every final
 assertion against the final configuration; a false assertion or runtime
 arithmetic error stops compilation. BFS explores all reachable inputs, while
 this phase follows only the specified run, including repeated visits.
@@ -305,8 +312,8 @@ failed, its original diagnostic takes precedence over an observer failure.
 The highlighting collector receives the same events when enabled; the trace
 formatter itself stores no counts.
 
-For U expanded inputs, T generated transitions and R visible registers, the
-existing simulation takes O(U·T) transition lookup time; tracing adds O(U·R)
+For U expanded inputs and R visible registers, direct transition lookup takes
+O(U) time; tracing adds O(U·R)
 comparisons plus the bytes printed. It uses O(1) extra storage relative to U,
 in addition to the existing O(U) expanded input buffer. A self-loop has the
 same state ID; hidden matcher progress may change across distinct states whose
@@ -489,7 +496,7 @@ successful output.
 | Moore minimization | O(n + k·r³) | O(n) temporary arrays and O(k·r) new table for `n` input states and `r≤n` reachable states. |
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
-| Run expansion and simulation | O(P + B + Q + U·h + U·T + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; transition lookup is linear in `T`. |
+| Run expansion and simulation | O(P + B + Q + U·h + U + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; validated transition lookup is O(1) per input. |
 | Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four to six replacements and possible rollback are separate operations; optional pretty grouping adds O(T² + 26T + 26G) work and O(26T + S) heap space (see above). |
 
 ## Design decisions and tradeoffs

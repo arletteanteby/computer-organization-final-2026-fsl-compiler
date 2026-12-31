@@ -62,12 +62,33 @@ int fsm_evaluate_transition(const SemanticProgram *program, const int64_t *sourc
     return 1;
 }
 
+int fsm_lookup_transition(const Fsm *fsm, size_t state, char input, size_t *index)
+{
+    size_t alphabet_size, rank, position;
+    const FsmTransition *transition;
+    if (!fsm || !index || input < 'a' || input > 'z') return 0;
+    alphabet_size = fsm->alphabet_size;
+    if (!alphabet_size || alphabet_size > 26 || !fsm->alphabet[(size_t)(input - 'a')] ||
+        state >= fsm->states.count || fsm->transition_count > FSM_MAX_TRANSITIONS) return 0;
+    rank = fsm->alphabet_rank[(size_t)(input - 'a')];
+    if (rank >= alphabet_size || fsm->states.count > SIZE_MAX / alphabet_size ||
+        fsm->states.count * alphabet_size != fsm->transition_count ||
+        state > (SIZE_MAX - rank) / alphabet_size) return 0;
+    /* Complete BFS rows contain alphabet letters in rank order. */
+    position = state * alphabet_size + rank;
+    if (position >= fsm->transition_count || position >= FSM_MAX_TRANSITIONS) return 0;
+    transition = &fsm->transitions[position];
+    if (transition->from != state || transition->input != input || transition->to >= fsm->states.count) return 0;
+    *index = position;
+    return 1;
+}
+
 int fsm_generate(const SemanticProgram *program, const AstNode *tree,
                  Fsm *result, FsmError *error)
 {
     const AstNode *item;
     int64_t *initial = NULL, *next = NULL, *updated = NULL;
-    size_t state, id, i, j, value_count, alphabet_size = 0;
+    size_t state, id, i, j, value_count;
     int added;
     memset(result, 0, sizeof(*result));
     memset(error, 0, sizeof(*error));
@@ -83,7 +104,10 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
     for (i = 0; i < 26; i++) if (program->handlers[i]) result->alphabet[i] = 1;
     for (item = tree->first_child->next_sibling; item; item = item->next_sibling)
         if (item->kind == AST_RUN) collect_run_letters(item, program->source, result->alphabet);
-    for (i = 0; i < 26; i++) if (result->alphabet[i]) alphabet_size++;
+    for (i = 0; i < 26; i++) {
+        result->alphabet_rank[i] = 26;
+        if (result->alphabet[i]) result->alphabet_rank[i] = result->alphabet_size++;
+    }
     if (value_count) {
         if (value_count > SIZE_MAX / sizeof(*initial)) goto memory_error;
         initial = calloc(value_count, sizeof(*initial));
@@ -101,12 +125,12 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
             if (!result->alphabet[i]) continue;
             if (result->transition_count == FSM_MAX_TRANSITIONS) {
                 error->message = "machine needs more than " FSL_STRINGIFY(FSM_MAX_TRANSITIONS) " transitions";
-                error->limit_exceeded = 1; error->alphabet_size = alphabet_size;
+                error->limit_exceeded = 1; error->alphabet_size = result->alphabet_size;
                 error->discovered_states = result->states.count;
                 error->configured_limit = FSM_MAX_TRANSITIONS;
-                if (!alphabet_size || result->states.count <= SIZE_MAX / alphabet_size) {
+                if (!result->alphabet_size || result->states.count <= SIZE_MAX / result->alphabet_size) {
                     error->minimum_available = 1;
-                    error->minimum_transitions = result->states.count * alphabet_size;
+                    error->minimum_transitions = result->states.count * result->alphabet_size;
                 }
                 goto fail;
             }

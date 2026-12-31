@@ -77,6 +77,7 @@ Difficulty estimates are relative and assume preserving the existing baseline.
 | Deferred | **Arenas or other allocation strategies:** individual AST nodes have simple ownership and error cleanup. Consider arenas only if measured allocation overhead justifies changing lifetimes; test partial failures and cleanup. |
 | Deferred | **Final combined-FSM minimization:** could reduce transitions but changes observable state identities and default BFS numbering. Preserve register observations and default specification behavior; design an opt-in mode and prove equivalence before considering it. |
 | Deferred / not planned | **Lazy DFA construction:** build matcher states only as needed. Eager construction is simpler and full BFS often needs reachable matcher states anyway. Reconsider only if measured eager state growth is a practical problem; test determinism and resource failures. |
+| Completed | **Direct run-transition lookup:** alphabet ranks index the existing BFS-ordered transition array; combined-state lookup remains linear. |
 | Completed | **Regex subset hashing:** open addressing and exact equality accelerate subset lookup without changing discovery order. Combined-FSM lookup remains linear. |
 | Completed | **Individual regex DFA minimization:** Moore refinement is implemented as opt-in `--minimize`; it is distinct from final FSM minimization. |
 

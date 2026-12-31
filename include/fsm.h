@@ -18,6 +18,7 @@ typedef struct {
     FsmTransition transitions[FSM_MAX_TRANSITIONS];
     size_t transition_count;
     unsigned char alphabet[26];
+    unsigned char alphabet_rank[26], alphabet_size; /* Rank 26 means absent. */
 } Fsm;
 
 typedef struct {
@@ -28,6 +29,9 @@ typedef struct {
     size_t alphabet_size, discovered_states, minimum_transitions, configured_limit;
 } FsmError;
 void fsm_error_free(FsmError *error);
+
+/* Returns the authoritative transition index, or zero if lookup is invalid. */
+int fsm_lookup_transition(const Fsm *fsm, size_t state, char input, size_t *index);
 
 /* Scratch arrays hold count + matcher_count values, do not overlap source.
  * Returns 1 on success, 0 for evaluation error, -1 for invalid matcher state.

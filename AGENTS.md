@@ -10,6 +10,7 @@
 - Explain intended changes and tradeoffs before implementing unfamiliar or consequential algorithms.
 - Preserve diagnostic categories, source locations, failure-only snapshots and the distinction between BFS witnesses and actual runs.
 - Keep source-trace replay and BFS on the shared transition evaluator; compare visible and hidden state without mutating stored configurations.
+- Preserve BFS row order and validate direct transition lookup against its stored record.
 
 ## Learning and collaboration
 

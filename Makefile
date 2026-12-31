@@ -153,6 +153,14 @@ build/sanitize/test_diagnostics: src/diagnostics.c include/diagnostics.h tests/u
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude src/diagnostics.c tests/unit/test_diagnostics.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
+build/test/test_transition_lookup: $(FSM_SOURCES) src/run.c src/verification.c tests/unit/test_transition_lookup.c
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -Iinclude $(FSM_SOURCES) src/run.c src/verification.c tests/unit/test_transition_lookup.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_transition_lookup: $(FSM_SOURCES) src/run.c src/verification.c tests/unit/test_transition_lookup.c
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) src/run.c src/verification.c tests/unit/test_transition_lookup.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
 SOURCE_TRACE_TEST_SOURCES = $(FSM_SOURCES) src/source_trace.c src/output.c
 
 build/test/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADERS) tests/unit/test_source_trace.c
@@ -169,7 +177,7 @@ ALL_BINARIES = fslc build/debug/fslc build/sanitize/fslc \
     build/test/test_lexer build/sanitize/test_lexer \
     build/test/test_parser build/sanitize/test_parser build/test/print_ast \
     build/test/test_semantic build/sanitize/test_semantic \
-    build/test/test_fsm build/sanitize/test_fsm \
+    build/test/test_fsm build/sanitize/test_fsm build/test/test_transition_lookup build/sanitize/test_transition_lookup \
     build/test/test_run build/sanitize/test_run build/test/generate_turnstile \
     build/test/fslc_fault build/sanitize/fslc_fault \
     build/test/test_visual build/sanitize/test_visual \
@@ -185,10 +193,11 @@ ifeq ($(wildcard $(CONFIG_STAMP)),)
 endif
 $(ALL_BINARIES): $(COMPILER_HEADERS) $(CONFIG_STAMP)
 
-test: build/test/test_regex_subsets build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+test: build/test/test_transition_lookup build/test/test_regex_subsets build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_regex_subsets build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_transition_lookup build/sanitize/test_regex_subsets build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_transition_lookup
 	@./build/sanitize/test_regex_subsets
 	@./build/sanitize/test_source_trace
 	@./build/sanitize/test_diagnostics
@@ -216,6 +225,7 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/verification.sh
 	@sh tests/integration/diagnostics.sh
 	@FSM_DIR="$(FSM_DIR)" FSM_BIN="$(FSM_BIN)" sh tests/integration/source_trace.sh
+	@FSM_BIN="$(FSM_BIN)" sh tests/integration/transition_lookup.sh
 
 check: test simulator-check
 
