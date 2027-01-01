@@ -1,185 +1,87 @@
 # Roadmap and project history
 
-This document preserves planning, open questions and alternatives. **Optional**
-means considered, not approved for automatic implementation. **Deferred**
-means deliberately postponed; **Excluded** means not planned under the current
-project constraints. The assignment remains authoritative, and significant
-design changes require discussion before implementation.
+The assignment is authoritative for required behavior. The ideas below are
+alternatives for discussion, not commitments to add features.
 
 ## Completed milestones
 
-| Status | Original progression and outcome |
-|---|---|
-| Completed | 1. Build and test the separate, unmodified professor simulator; establish the C build and test harness. |
-| Completed | 2. Handwritten lexer with token positions, patterns, strings, comments and lexical errors. |
-| Completed | 3. Recursive-descent parser, AST and parser-only printer, including blocks, precedence and repeat syntax. |
-| Completed | 4. Semantic validation and evaluator: names, types, register ranges, ordered statements, conditions, wrapping and checked arithmetic. |
-| Completed | 5. Deterministic reachable-state BFS, linear state store and 100-transition check. |
-| Completed | 6. Run/repeat, final assertions and the four output files, including staged output and rollback. |
-| Completed | 7. Independent regex parser, Thompson NFA, DFA construction, matcher integration and tests for hidden progress and update ordering. |
-| Completed | 8. Baseline fixtures and named constants with compile-time evaluation; compare against literal programs. |
-| Completed | 9. `+=` and `-=` normalized to assignments; output comparison with explicit forms. |
-| Completed | 10. Standalone `++` and `--` using the same normalization path, with wraparound tests. |
-| Completed | 11. `*`, `/`, `%` and their compound forms, checked evaluation and combined-extension regression tests. General constant folding was discussed separately and remains **Planned**, not implemented. |
-| Completed | Optional individual-regex DFA minimization using Moore refinement, with equivalence and simulator tests. |
-| Completed | Optional static `--pretty` Graphviz output groups labels, classifies absorbing states and single-matcher regex acceptance/dead states, and displays optional input-comment descriptions and a style key without changing the FSM. Actual-run highlighting is implemented as a separate option. |
-| Completed in part | 12. Three original examples and local simulator checks are present. Ada, final review, publication and presentation remain below. |
+- Handwritten lexer, recursive-descent parser, AST, semantic analysis,
+  checked evaluator, breadth-first FSM generation, runs, assertions and the
+  four required output formats.
+- Named constants, compound assignment and increment/decrement, additional
+  arithmetic and enum registers.
+- Thompson NFA and eager DFA construction, hash-based subset lookup and
+  optional individual regex DFA minimization.
+- Pretty Graphviz, input annotations, execution and source-level tracing,
+  highlighting with frequencies, enhanced diagnostics and independent
+  reachability/invariant verification.
+- Configurable transition limits, direct run-transition lookup and shared
+  build dependencies. Combined-state lookup remains linear.
+- Three original examples with state-space properties and automated rendering
+  of ten example diagrams.
 
 ## Remaining submission requirements
 
-- **Required before submission — Ada:** build and run compiler tests and
-  simulator compatibility checks on `ada.sterncs.net`; record the compiler,
-  commands and results. Local macOS results do not establish Ada portability.
-- **Required before submission — final verification:** rerun `make check`,
-  supported sanitizer tests, simulator tests and the three examples. Review
-  output paths, error behavior and the professor's current instructions.
-- **Completed — example verification and diagrams:** the examples include
-  state-space properties, and `make diagrams` renders ten SVGs. Complete a
-  final documentation review; a dedicated `docs/LANGUAGE.md` remains optional.
-- **Required before submission — GitHub:** verify the repository is public,
-  all intended commits are pushed, and the final implementation is on `main`.
-  Change visibility only with explicit authorization.
-- **Required before submission — presentation and oral examination:** prepare
-  the three examples and be able to explain every submitted algorithm and code
-  path, including authorship and AI-assisted work.
-- **Awaiting confirmation — extension grading:** the previous plan grouped
-  named constants, update shorthand, and additional arithmetic as three
-  distinct categories, without assuming `+=` and `++` count separately. DFA
-  minimization is now implemented as an additional opt-in optimization; confirm
-  how the professor classifies each feature rather than assuming credit.
+- Run the compiler, simulator and relevant tests on Ada Linux; record compiler
+  version, commands, results and any unsupported checks.
+- Review the final changes and verify that the intended commits are on GitHub
+  and the repository meets the professor's visibility and submission rules.
+  Publishing and visibility changes require explicit authorization.
+- Prepare to explain the examples, implementation, design choices and all
+  submitted code in the presentation.
 
-## Potential future extensions
+## Potential future enhancements
 
-No exact new syntax or flags were previously approved for these features. The
-modules and designs below are options to review, not implementation commitments.
-Difficulty estimates are relative and assume preserving the existing baseline.
+- General constant folding could simplify safe expressions after type checking;
+  preserve checked arithmetic, short-circuit behavior and source locations.
+  Named constant initializers are already evaluated; this is not general folding.
+- `else if` and `switch` could make multiway logic clearer after their syntax,
+  branch semantics and diagnostics are agreed upon.
+- Broader generated regex and machine tests could compare independent models,
+  exercise allocation failures and explore adversarial inputs.
+- Resource-exhaustion safeguards could bound nesting, run size or regex growth,
+  but require explicit policy and diagnostics.
 
-| Status and idea | Purpose, proposed behavior and modules | Data, dependencies, edge cases and tests | Tradeoff and educational value |
-|---|---|---|---|
-| Completed — execution tracing | `--trace` streams actual run transitions, input descriptions and net register changes. | The run observer borrows events and existing state data; no execution history is stored. | Highlighting and source-level tracing are separate implemented options. |
-| Completed — Graphviz path highlighting | `--highlight` shows the actual run while retaining the complete FSM. | A bounded observer counts transitions and visits; optional output is staged with existing files. | Grouped edges distinguish executed letters and individual frequencies. |
-| Completed — transition frequencies | The highlighting collector counts each executed FSM transition. | Counts appear in highlighted labels and contribute to run coverage. | Source-level tracing is a separate implemented feature. |
-| Completed — source-level tracing | Replay actual handlers through the shared evaluator and report executed statements and selected branches. | Parser spans preserve original syntax; reusable replay buffers and matcher updates are compared with stored FSM destinations. | Optional observer events are streamed; ordinary tracing and BFS remain separate. |
-| Completed — enhanced diagnostics | Source excerpts and explicit categories, shortest evaluation-failure inputs, and register snapshots. | BFS parent links and failure-only context preserve execution semantics. | A shared renderer and witness helper avoid duplicated reconstruction. |
-| Completed — reachability verification | `verify reachable` and `verify always` check stored reachable configurations without a run; `assert final` retains the assignment's run requirement. | BFS parents provide shortest witnesses and counterexamples; `--trace` reports successful details. | State predicates do not add temporal logic or alter the actual run. |
-| Optional — `else if` | Express condition chains, potentially lowering to nested conditionals in parser/AST. Exact grammar and source locations need review. | Preserve evaluation order and diagnostic locations; check nested else association, multiline input and short-circuit behavior. Own any new AST nodes under existing tree rules. | Low–medium effort; readable programs, modest algorithmic novelty. |
-| Optional — `switch` | Dispatch among cases; decide syntax, matching, defaults, duplicates and fall-through before implementing. Potentially lower to existing conditionals. | Extend lexer/parser, semantic checking and possibly AST normalization; test invalid/duplicate cases, default and nesting. New nodes or lowered trees need normal ownership/cleanup. | High effort; convenient for multiway state logic but has many semantic choices. |
-| Completed — named-value registers | Register-specific enum domains use contextual member resolution and strong typing. | Ordinals occupy existing state slots; persistent domain metadata supplies symbolic output. | See the architecture and testing documents for design and verification. |
+## Deferred architectural alternatives
 
-## Deferred optimizations
-
-| Status | Idea, reason for deferral, and conditions for reconsideration |
-|---|---|
-| Planned, not implemented | **General constant folding:** simplify safe constant expressions after type checking. Reuse checked evaluation, preserve source locations and short-circuit behavior, and leave potentially failing expressions unevaluated when reachability is unknown. Compare folded programs with equivalent literals and test overflow, guarded division and skipped branches. Named constant initializers already evaluate at compile time; that is not a general folding pass. |
-| Deferred | **Hash-based combined-FSM state lookup:** linear comparison is simple and sufficient under 100 transitions. Reconsider if a supported simulator/format permits much larger state spaces; preserve exact equality, BFS discovery order, stable IDs, failure handling and collision tests. |
-| Deferred | **Mixed-radix configuration encoding and bit packing:** reduce storage/comparison overhead, but require bounds checks, encoding design and care with matcher IDs. Measure before adopting and compare generated machines with the array representation. |
-| Deferred | **Arenas or other allocation strategies:** individual AST nodes have simple ownership and error cleanup. Consider arenas only if measured allocation overhead justifies changing lifetimes; test partial failures and cleanup. |
-| Deferred | **Final combined-FSM minimization:** could reduce transitions but changes observable state identities and default BFS numbering. Preserve register observations and default specification behavior; design an opt-in mode and prove equivalence before considering it. |
-| Deferred / not planned | **Lazy DFA construction:** build matcher states only as needed. Eager construction is simpler and full BFS often needs reachable matcher states anyway. Reconsider only if measured eager state growth is a practical problem; test determinism and resource failures. |
-| Completed | **Direct run-transition lookup:** alphabet ranks index the existing BFS-ordered transition array; combined-state lookup remains linear. |
-| Completed | **Regex subset hashing:** open addressing and exact equality accelerate subset lookup without changing discovery order. Combined-FSM lookup remains linear. |
-| Completed | **Individual regex DFA minimization:** Moore refinement is implemented as opt-in `--minimize`; it is distinct from final FSM minimization. |
-
-## Alternative architectural approaches
-
-- **Recursive descent versus table-driven parsing:** the handwritten parser
-  exposes the grammar, precedence and diagnostics in understandable functions;
-  a table-driven parser could help a much larger grammar but would add
-  machinery. Parser generators are prohibited by the assignment.
-- **Typed AST evaluation versus intermediate instructions or bytecode:**
-  direct evaluation keeps statement order and source locations visible. A
-  normalized instruction representation might become useful if the language
-  grows; a full bytecode VM is excluded under the current scope.
-- **Linear lookup versus hashing:** arrays and linear equality are easy to
-  inspect and preserve BFS numbering; hashing adds collision and allocation
-  complexity and is deferred until measurements justify it.
-- **Individual allocations versus arenas:** explicit ownership and reverse
-  cleanup make failure paths visible; arenas can simplify bulk freeing but
-  change lifetime and error-handling assumptions.
-- **Eager DFA construction versus lazy construction; minimized versus raw
-  DFA:** eager tables make each input update a lookup but can grow
-  exponentially. Optional minimization merges equivalent matcher states while
-  retaining the default representation and numbering when disabled.
-- **Module boundaries:** the earlier sketch proposed separate `normalize.c`
-  and `diagnostics.c`; current normalization is in `semantic.c` and stage
-  diagnostics are returned to `main.c`. Splitting them is not a requirement;
-  reconsider if growth makes the current modules hard to understand. The
-  earlier plan also considered collecting independent semantic errors where
-  safe; the current analyzer stops on the first error.
-
-## Open design decisions
-
-### Confirmed
-
-- **Completed — wildcard alphabet:** the professor confirmed that `.` adds all
-  26 lowercase letters to the static machine alphabet. The old local question
-  note proposing a smaller alphabet is superseded.
-- **Completed — simulator contract and compiler limit:** the professor has
-  authorized a configurable compiler limit. The default remains 100 for the
-  unchanged supplied simulator; higher limits require a compatible simulator.
-
-### Documented implementation decision
-
-- **Output base name:** output files use the declared machine name in the source
-  directory. The general assignment example uses matching source and machine
-  names, while its specific FSL language description assigns the output base to
-  the declared machine name. Thus `example.fsl` containing `machine desert`
-  produces `desert.fsm`, `desert.inputs`, `desert.map` and `desert.dot` beside
-  the source. This is an implementation decision, not a reported individual
-  confirmation by the professor.
-
-### Awaiting confirmation or review
-
-- **First line:** the assignment says `machine` must be the first line; the
-  parser accepts preceding blank or comment-only lines as long as it is the
-  first meaningful declaration. Confirm that interpretation.
-- **Lexical and grammar interpretations:** confirm ASCII/case-sensitive names
-  and reserved keywords; lowercase, unescaped run strings and empty strings;
-  multiline expressions; empty handler/conditional blocks; nonempty repeat
-  blocks and zero repeats; declaration order; repeated semicolons; and
-  whitespace-separated multiline run items. These are implemented choices,
-  not additional confirmed professor rulings. The ignored local question note
-  contains the earlier question list; its wildcard assumption is outdated.
-- **Extension classification:** confirm whether named constants, update
-  shorthand, arithmetic and optional DFA minimization qualify as distinct
-  extensions and how they should be demonstrated. Do not assume related
-  shorthand forms count separately.
-- **Regex syntax:** the implementation accepts lowercase pattern letters and
-  the listed operators; escaping and empty alternatives are not implemented.
-  Confirm any required behavior beyond the assignment's stated operators.
+- **Combined-state hashing:** linear comparison is easier to inspect and
+  preserves BFS order; revisit if larger configured machines warrant measured
+  additional complexity. Regex subset hashing is already implemented separately.
+- **Streaming run execution:** the complete expanded input is stored today,
+  simplifying `.inputs`, diagnostics and replay; streaming would change those
+  lifetimes and repeat handling.
+- **Mixed-radix encoding or bit packing:** could reduce configuration storage,
+  but need checked encoding and careful handling of hidden matcher state.
+- **Memory arenas:** individual AST allocations have explicit ownership and
+  partial-error cleanup; arenas would change lifetimes and failure handling.
+- **Lazy DFA construction:** eager tables simplify matcher updates, but may grow
+  exponentially. Reconsider only with a measured need.
+- **Combined FSM minimization:** unlike individual DFA minimization, this can
+  change observable configurations and required BFS numbering.
+- **Recursion limits:** parsing and evaluation remain recursive without an
+  arbitrary depth limit; deep inputs can exhaust the stack. A limit would need
+  an agreed policy rather than an undocumented threshold.
+- **Integer literals:** keep the current checked literal evaluation; no separate
+  numeric representation or constant-folding pass is planned in this milestone.
+- **Transition limit:** default 100 matches the unchanged simulator; compiler
+  builds can select 1–4,096, with a compatible simulator needed above 100.
 
 ## Intentionally excluded features
 
-- **Excluded — dead-code elimination:** outside the approved project scope; it
-  would complicate explanation and could change diagnostics or state discovery.
-  Reconsider only on explicit request and after discussing the tradeoffs.
-- **Excluded — full bytecode VM:** the typed AST evaluator already covers the
-  language and is easier to explain; an intermediate instruction form is an
-  alternative to evaluate if requirements change, not a commitment.
-- **Not planned — lazy DFA construction:** retained above as a deferred
-  alternative, not a proposed task to perform automatically.
-- External parser generators, regex libraries, compiler generators, changes to
-  the supplied simulator, and changes to its output contract are outside the
-  assignment/current safeguards.
+Dead-code elimination, a full bytecode VM, parser generators, external regex
+libraries and modifications to the supplied simulator are outside the current
+scope. Multiple-error recovery is also outside the present first-fatal-error
+design. Reconsider only after an explicit scope discussion.
 
-## Suggested optional implementation order
+## Remaining design ambiguities
 
-After required submission verification, a possible sequence is: (1) safe
-constant folding; (2) `else if` for syntax practice; and (3) `switch` or
-performance restructuring only if a
-specific use case justifies their complexity. This order is **optional** and
-not a commitment to implement any feature. Define syntax, ownership, tests and
-regression risks before selecting one.
-
-## Future testing improvements
-
-Extend allocation-failure injection beyond current minimizer/output cases;
-add broader generated-pattern and state-machine equivalence tests; compare
-folded and unfurled expressions if folding is implemented; cover large and
-adversarial inputs and resource exhaustion; test deeper rollback failures;
-and run the full suite across supported compilers and Ada. The earlier layout
-also suggested separate `tests/valid/`, `tests/invalid/` and `tests/expected/`
-fixture directories; current tests use C and shell fixtures instead, so create
-such directories only if they improve maintainability. Preserve fixtures,
-100/101-transition checks, nonzero register bounds, guarded division, negative
-remainders, regex/division token interactions and source-name/output-name tests.
+- The assignment says `machine` is on the first line; the parser accepts
+  leading blank or comment-only lines and requires it as the first declaration.
+- Output basenames follow the declared machine name in the source directory;
+  the assignment's general example uses matching source and machine names.
+- Case-sensitive ASCII identifiers, empty strings and blocks, zero repeats,
+  multiline expressions, declaration ordering and regex edge cases are
+  documented implementation choices; confirm any professor interpretation
+  that differs from the supplied assignment.
+- The professor confirmed that regex `.` contributes all 26 lowercase letters
+  to the machine alphabet and authorized the configurable compiler limit.

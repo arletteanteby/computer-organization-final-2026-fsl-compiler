@@ -8,7 +8,8 @@ records open interpretations and ideas that are not implemented.
 
 ```mermaid
 flowchart TB
-    Source["FSL source"] --> Lexer["lexer.c: tokenize"]
+    Source["FSL source"] --> Load["main.c: load source"]
+    Load --> Lexer["lexer.c: tokenize"]
     Lexer --> Parser["parser.c: construct AST"]
     Parser --> Declarations["semantic.c: declaration pass"]
     Declarations --> HasMatch{"Match declarations?"}
@@ -26,10 +27,15 @@ flowchart TB
     FSM --> Run["run.c: expand and simulate run"]
     Run --> Assert["run.c: check assertions and verification in source order"]
     Assert --> Output["output.c: stage and publish files"]
+    Run -. observer events .-> Trace["trace.c / source_trace.c: optional tracing"]
+    Run -. observer events .-> Highlight["highlight.c: optional execution statistics"]
+    Trace -. source replay uses shared transition evaluator .-> FSM
+    Source -. error locations .-> Diagnostics["diagnostics.c: render errors"]
     Check -. evaluates constant initializers .-> Eval["evaluator.c: expression and handler evaluation"]
     FSM -. evaluates handlers .-> Eval
     Assert -. evaluates final expressions .-> Eval
-    Assert -. checks state properties .-> Verify["verification.c: evaluate reachable states and reconstruct witnesses"]
+    Assert -. checks state properties .-> Verify["verification.c: evaluate reachable states"]
+    Verify -. reconstructs paths .-> Store
     Verify -. evaluates expressions .-> Eval
     FSM -. finds or stores states .-> Store["state_store.c: state lookup and storage"]
 ```
@@ -278,8 +284,8 @@ allocation. The caller frees the buffer. Failed `verify always` statements repor
 counterexample and visible values; failed `verify reachable` statements report that
 no state satisfies the expression. Allocation failure during failure reporting
 does not replace the original verification error. Successful details are emitted
-only with `--trace`, through a separate verification event that the highlighting
-collector ignores. Verification events carry the statement location, including
+with `--trace` or `--trace-source`, through a separate verification event
+that the highlighting collector ignores. Verification events carry the statement location, including
 when witness allocation fails. Witness letters are never simulated as the actual run.
 
 With S reachable states and expression-evaluation cost E, each verification costs
@@ -295,7 +301,8 @@ express temporal properties about ordering along a path.
 and completion events are borrowed for the callback only. Each transition
 includes its one-based step, input, source, destination and transition index.
 The loop still uses the same expanded input buffer and generated transition
-table, with no second simulation or handler evaluation.
+table. Ordinary tracing does not evaluate handlers again; source-level tracing
+optionally replays the actual handler as described below.
 
 `trace.c` streams events to a borrowed `FILE *`, consulting immutable state
 configurations for net visible differences and hidden matcher slots. It reuses
@@ -423,7 +430,8 @@ for display. Malformed and duplicate comments do not fail compilation. The
 lexer stores source offsets, lengths and locations rather than allocating
 strings. `main.c` copies that metadata into `SemanticProgram` before using
 it; both borrow the source, which remains alive through output. The same
-metadata can be reused by a future trace without changing FSM generation.
+metadata supplies descriptions to ordinary and source-level traces without
+changing FSM generation.
 
 The pretty writer filters entries against the generated alphabet and emits
 only annotated, used letters. It places a length-aware, escaped HTML-like
@@ -447,9 +455,8 @@ The optional destination is staged, reserved/backed up, installed and rolled
 back with the required four files. A pretty-output error propagates through
 `OutputError`; partial staging files are removed, and unsuccessful recovery can
 retain a named backup as with the existing publisher. Grouping reduces drawn
-edges only: it does not reduce actual `.fsm` transitions. Measured displayed
-edge counts and the wide-chain layout tradeoff are in the
-[README](../README.md#original-example-machines).
+edges only: it does not reduce actual `.fsm` transitions. Long chains can
+produce very wide layouts, as in the Maasrot example.
 
 ## Memory management and errors
 
@@ -470,6 +477,20 @@ Output errors use a separate message buffer. Allocation failures or invalid
 input stop compilation and clean up owned partial structures. Deep recursive
 input and large eager DFAs can still exhaust stack or memory.
 
+### Ownership summary
+
+| Resource | Owner and lifetime |
+|---|---|
+| Source buffer | `main.c` loads and frees it after AST, semantic data, tracing and diagnostics finish; token and annotation spans borrow it. |
+| Token array | Lexer allocates; `main.c` frees after parsing, or lexer frees on failure. |
+| AST and normalized nodes | Parser owns partial allocations on failure; the completed tree owns descendants and `ast_free` releases them. |
+| Registers, enum metadata and matcher DFAs | `SemanticProgram` owns them until `semantic_free`; names and spans borrow source. |
+| NFA, subsets and subset table | Regex construction owns temporaries and frees them on success or failure; DFA arrays transfer to the semantic program. |
+| Combined states and parent links | `Fsm` owns `StateStore` and its configuration copies; `fsm_free` releases them. |
+| Expanded run and failure context | `RunResult` owns the run on success; failure can transfer it to `RunError`. FSM errors own optional snapshots and witnesses. Their matching free functions release them. |
+| Source replay buffers | `SourceTrace` owns reusable arrays and borrows the program, FSM, source and stream. |
+| Output staging | Publisher owns paths and scratch arrays, removes staged files, and retains a named backup when restoration fails. |
+
 ## Algorithmic complexity
 
 These are implementation-level worst-case bounds, excluding allocator
@@ -482,7 +503,8 @@ run length, `Q` run-AST nodes, `h` run-AST depth (at least 1), and `Z` total
 work to evaluate final assertions. For regexes, `p` is pattern length,
 `N=O(p)` is the NFA state count, `Dfa` is the number of discovered subsets,
 `k=26` is the number of letters, `n` is the input DFA state count and `r≤n`
-is its reachable state count. The configured transition limit bounds `T` for
+is its reachable state count; `E_v` is one verification expression evaluation
+and `L_w` a witness length. The configured transition limit bounds `T` for
 successful output.
 
 | Operation | Time | Additional space and notes |
@@ -497,6 +519,8 @@ successful output.
 | State lookup | O(S·(W+1) + W) per candidate | O(S·W + S) stored values and records. Comparisons scan values linearly; a growth operation can copy O(S) records. |
 | Combined BFS | O(T·(1 + R + M + H + S·(W+1)) + P + B) | O(S·W + S + T + W), excluding AST and DFAs. Matching-state updates and handler work occur per transition. |
 | Run expansion and simulation | O(P + B + Q + U·h + U + Z) | O(U + h), excluding the AST and FSM. Measuring repeat counts scans source digits; validated transition lookup is O(1) per input. |
+| Verification | O(S·E_v) per property | O(expression recursion); witness reconstruction costs O(L_w) time and memory for path length L_w. |
+| Source-level replay | O(U·(W + H) + bytes emitted) | O(W) reusable buffers plus evaluator recursion; only actual run steps replay. |
 | Output | O(bytes emitted + existing destination bytes inspected), plus filesystem operations | Staging uses disk space proportional to output and path bookkeeping; four to six replacements and possible rollback are separate operations; optional pretty grouping adds O(T² + 26T + 26G) work and O(26T + S) heap space (see above). |
 
 ## Design decisions and tradeoffs
