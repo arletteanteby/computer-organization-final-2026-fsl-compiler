@@ -136,7 +136,7 @@ int main(int argc, char **argv)
     if (!file) { diagnostic_render(stderr, path, NULL, 0, 0, 0, DIAG_FILE, strerror(errno)); return 1; }
     source = load_source(file, &length, &load_category);
     close_error = fclose(file) != 0;
-    if (close_error) load_category = DIAG_FILE;
+    if (close_error && source) load_category = DIAG_FILE;
     if (close_error || !source) {
         diagnostic_render(stderr, path, NULL, 0, 0, 0, load_category,
                           load_category == DIAG_MEMORY ? "out of memory while reading source" : "cannot read source");

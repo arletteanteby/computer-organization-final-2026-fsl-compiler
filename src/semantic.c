@@ -172,8 +172,10 @@ static int normalize_update(Check *c, AstNode *assignment)
     AstNode *binary = calloc(1, sizeof(*binary));
     AstNode *read = calloc(1, sizeof(*read));
     if (!binary || !read) {
-        free(binary); free(read);
-        c->error->category = DIAG_MEMORY; return fail(c, assignment, "out of memory while normalizing assignment");
+        free(binary);
+        free(read);
+        c->error->category = DIAG_MEMORY;
+        return fail(c, assignment, "out of memory while normalizing assignment");
     }
     read->kind = AST_NAME; read->as.text = target->as.text;
     read->register_id = target->register_id; read->value_type = VALUE_INTEGER;
@@ -346,7 +348,11 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             if (!check_expr(&c, init)) break;
             if (!constant_expr(init)) { fail(&c, init, "constant value must not depend on a register"); break; }
             if (!evaluate_expression(init, source, NULL, &value, &e)) {
-                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message; error->category = DIAG_EVALUATION;
+                c.failed = 1;
+                error->line = e.line;
+                error->column = e.column;
+                error->message = e.message;
+                error->category = DIAG_EVALUATION;
                 break;
             }
             constant = &c.constants[c.constant_count++];
@@ -365,7 +371,11 @@ int semantic_analyze_with_options(AstNode *tree, const char *source, SemanticPro
             if (r->type == VALUE_ENUM && init->enum_domain != name->register_id) { fail(&c, init, "enum initializer has a different domain"); break; }
             if (!constant_expr(init)) { fail(&c, init, "initial value must not depend on a register"); break; }
             if (!evaluate_expression(init, source, NULL, &value, &e)) {
-                c.failed = 1; error->line = e.line; error->column = e.column; error->message = e.message; error->category = DIAG_EVALUATION;
+                c.failed = 1;
+                error->line = e.line;
+                error->column = e.column;
+                error->message = e.message;
+                error->category = DIAG_EVALUATION;
                 break;
             }
             if (value < r->low || value > r->high) { fail(&c, init, "initial value is outside register bounds"); break; }

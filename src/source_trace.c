@@ -87,7 +87,10 @@ int source_trace_init(SourceTrace *trace, FILE *file, const SemanticProgram *pro
 
 void source_trace_free(SourceTrace *trace)
 {
-    free(trace->updated); free(trace->next); trace->updated = trace->next = NULL;
+    free(trace->updated);
+    free(trace->next);
+    trace->updated = NULL;
+    trace->next = NULL;
 }
 
 int source_trace_step(SourceTrace *trace, const RunEvent *event)

@@ -30,6 +30,17 @@ int main(void)
     CHECK(fsm_evaluate_transition(&program, original, 'a', updated, next, &eval, capture, &seen, &failed) == 1);
     CHECK(!failed && seen.saw_match && seen.saw_zero && seen.events == 5);
     CHECK(!memcmp(original, fsm.states.states[0].values, sizeof(original)));
+    {
+        size_t initial_target = program.registers[1].matcher.transitions[0][0];
+        original[2] = -1;
+        CHECK(fsm_evaluate_transition(&program, original, 'a', updated, next, &eval, NULL, NULL, &failed) == -1);
+        original[2] = (int64_t)program.registers[1].matcher.count;
+        CHECK(fsm_evaluate_transition(&program, original, 'a', updated, next, &eval, NULL, NULL, &failed) == -1);
+        original[2] = 0;
+        program.registers[1].matcher.transitions[0][0] = program.registers[1].matcher.count;
+        CHECK(fsm_evaluate_transition(&program, original, 'a', updated, next, &eval, NULL, NULL, &failed) == -1);
+        program.registers[1].matcher.transitions[0][0] = initial_target;
+    }
     seen.fail = 1; failed = 0;
     CHECK(fsm_evaluate_transition(&program, original, 'a', updated, next, &eval, capture, &seen, &failed) == 1 && failed);
     file = tmpfile(); CHECK(file);

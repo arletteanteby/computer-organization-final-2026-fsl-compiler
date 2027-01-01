@@ -129,7 +129,9 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
             event.line = item->as.location.line; event.column = item->as.location.column;
             if (!verification_check(item, program, fsm, &verification, &eval)) {
                 error->kind = RUN_ERROR_EVALUATION;
-                error->line = eval.line; error->column = eval.column; error->message = eval.message;
+                error->line = eval.line;
+                error->column = eval.column;
+                error->message = eval.message;
                 error->has_evaluation_state = 1; error->evaluation_is_verification = 1;
                 error->evaluation_state = verification.state;
                 event.assertion_status = ASSERTION_EVALUATION_ERROR;
@@ -157,7 +159,9 @@ int run_evaluate_observed(const AstNode *tree, const SemanticProgram *program,
         if (!evaluate_expression(item->first_child, program->source,
                                  fsm->states.states[result->final_state].values, &value, &eval)) {
             error->kind = RUN_ERROR_EVALUATION;
-            error->line = eval.line; error->column = eval.column; error->message = eval.message;
+            error->line = eval.line;
+            error->column = eval.column;
+            error->message = eval.message;
             error->has_evaluation_state = 1; error->evaluation_state = result->final_state;
             error->has_actual_run = 1;
             event.kind = RUN_ASSERTION; event.assertion_status = ASSERTION_EVALUATION_ERROR;

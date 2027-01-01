@@ -27,7 +27,9 @@ static void fail(Parser *p, const char *message)
     const Token *t = current(p);
     if (p->failed) return;
     p->failed = 1;
-    p->error->offset = t->offset; p->error->line = t->line; p->error->column = t->column;
+    p->error->offset = t->offset;
+    p->error->line = t->line;
+    p->error->column = t->column;
     p->error->message = message;
 }
 
@@ -348,7 +350,11 @@ int parse_program(const TokenList *tokens, AstNode **root, ParseError *error)
         newlines(&p);
     }
     if (p.failed) {
-        while (p.allocated) { AstNode *next = p.allocated->allocation_next; free(p.allocated); p.allocated = next; }
+        while (p.allocated) {
+            AstNode *next = p.allocated->allocation_next;
+            free(p.allocated);
+            p.allocated = next;
+        }
         return 0;
     }
     *root = program;

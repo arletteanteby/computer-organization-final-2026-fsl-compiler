@@ -2,6 +2,7 @@
 # Run compiler unit and integration tests as their modules are implemented.
 set -eu
 
+./build/test/test_source_failure
 ./build/test/test_transition_lookup
 ./build/test/test_regex_subsets
 ./build/test/test_source_trace

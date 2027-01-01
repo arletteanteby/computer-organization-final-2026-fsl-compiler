@@ -26,8 +26,10 @@ void fsm_free(Fsm *fsm)
 
 void fsm_error_free(FsmError *error)
 {
-    free(error->witness); free(error->values);
-    error->witness = NULL; error->values = NULL;
+    free(error->witness);
+    free(error->values);
+    error->witness = NULL;
+    error->values = NULL;
 }
 
 int fsm_evaluate_transition(const SemanticProgram *program, const int64_t *source,
@@ -43,17 +45,24 @@ int fsm_evaluate_transition(const SemanticProgram *program, const int64_t *sourc
         const Register *reg = &program->registers[j];
         if (reg->readonly) {
             size_t slot = program->count + reg->matcher_index;
-            size_t current = (size_t)updated[slot];
-            size_t target = reg->matcher.transitions[current][(size_t)(letter - 'a')];
-            if (target > INT64_MAX) return -1;
+            size_t current, target;
+            if (updated[slot] < 0 || (uint64_t)updated[slot] >= reg->matcher.count) return -1;
+            current = (size_t)updated[slot];
+            target = reg->matcher.transitions[current][(size_t)(letter - 'a')];
+            if (target >= reg->matcher.count || target > INT64_MAX) return -1;
             updated[slot] = (int64_t)target;
             updated[j] = reg->matcher.accepting[target];
-            event.kind = EVAL_MATCH; event.register_id = j; event.before = source[j];
-            event.after = updated[j]; event.hidden_changed = current != target;
+            event.kind = EVAL_MATCH;
+            event.register_id = j;
+            event.before = source[j];
+            event.after = updated[j];
+            event.hidden_changed = current != target;
             if (observer && !*observer_failed && !observer(context, &event)) *observer_failed = 1;
         }
     }
-    memset(&event, 0, sizeof(event)); event.kind = EVAL_HANDLER; event.letter = letter;
+    memset(&event, 0, sizeof(event));
+    event.kind = EVAL_HANDLER;
+    event.letter = letter;
     event.statement = program->handlers[(size_t)(letter - 'a')];
     if (observer && !*observer_failed && !observer(context, &event)) *observer_failed = 1;
     if (!evaluate_handler_observed(program, updated, letter, next, error, observer, context, observer_failed)) return 0;
@@ -150,11 +159,17 @@ int fsm_generate(const SemanticProgram *program, const AstNode *tree,
             result->transitions[result->transition_count++] = (FsmTransition){state, id, letter};
         }
     }
-    free(next); free(updated);
+    free(next);
+    free(updated);
     return 1;
 
 memory_error:
-    error->category = DIAG_MEMORY; error->message = "out of memory while generating states";
+    error->category = DIAG_MEMORY;
+    error->message = "out of memory while generating states";
 fail:
-    free(initial); free(next); free(updated); fsm_free(result); return 0;
+    free(initial);
+    free(next);
+    free(updated);
+    fsm_free(result);
+    return 0;
 }

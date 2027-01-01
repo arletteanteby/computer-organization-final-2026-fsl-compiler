@@ -161,6 +161,16 @@ build/sanitize/test_transition_lookup: $(FSM_SOURCES) src/run.c src/verification
 	@mkdir -p build/sanitize
 	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(FSM_SOURCES) src/run.c src/verification.c tests/unit/test_transition_lookup.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
+MAIN_TEST_SOURCES = $(filter-out src/main.c,$(COMPILER_SOURCES))
+
+build/test/test_source_failure: tests/unit/test_source_failure.c $(COMPILER_SOURCES)
+	@mkdir -p build/test
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -Iinclude $(MAIN_TEST_SOURCES) tests/unit/test_source_failure.c $(LDFLAGS) $(LDLIBS) -o $@
+
+build/sanitize/test_source_failure: tests/unit/test_source_failure.c $(COMPILER_SOURCES)
+	@mkdir -p build/sanitize
+	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(MAIN_TEST_SOURCES) tests/unit/test_source_failure.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
+
 SOURCE_TRACE_TEST_SOURCES = $(FSM_SOURCES) src/source_trace.c src/output.c
 
 build/test/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADERS) tests/unit/test_source_trace.c
@@ -172,7 +182,7 @@ build/sanitize/test_source_trace: $(SOURCE_TRACE_TEST_SOURCES) $(COMPILER_HEADER
 	$(CC) $(CPPFLAGS) $(CONFIG_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude $(SOURCE_TRACE_TEST_SOURCES) tests/unit/test_source_trace.c $(LDFLAGS) -fsanitize=address,undefined $(LDLIBS) -o $@
 
 # All binaries share the same header dependencies, including indirect includes.
-ALL_BINARIES = fslc build/debug/fslc build/sanitize/fslc \
+ALL_BINARIES = fslc build/debug/fslc build/sanitize/fslc build/test/test_source_failure build/sanitize/test_source_failure \
     build/test/test_regex build/sanitize/test_regex build/test/test_regex_subsets build/sanitize/test_regex_subsets \
     build/test/test_lexer build/sanitize/test_lexer \
     build/test/test_parser build/sanitize/test_parser build/test/print_ast \
@@ -193,10 +203,11 @@ ifeq ($(wildcard $(CONFIG_STAMP)),)
 endif
 $(ALL_BINARIES): $(COMPILER_HEADERS) $(CONFIG_STAMP)
 
-test: build/test/test_transition_lookup build/test/test_regex_subsets build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
+test: build/test/test_source_failure build/test/test_transition_lookup build/test/test_regex_subsets build/test/test_source_trace build/test/test_diagnostics build/test/test_verification build/test/test_highlight build/test/test_visual build/test/test_regex build/test/test_lexer build/test/test_parser build/test/test_semantic build/test/test_fsm build/test/test_run build/test/print_ast
 	@sh tests/run_tests.sh
 
-test-sanitize: build/sanitize/test_transition_lookup build/sanitize/test_regex_subsets build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+test-sanitize: build/sanitize/test_source_failure build/sanitize/test_transition_lookup build/sanitize/test_regex_subsets build/sanitize/test_source_trace build/sanitize/test_diagnostics build/sanitize/test_verification build/sanitize/test_highlight build/sanitize/test_visual build/sanitize/test_regex build/sanitize/test_lexer build/sanitize/test_parser build/sanitize/test_semantic build/sanitize/test_fsm build/sanitize/test_run
+	@./build/sanitize/test_source_failure
 	@./build/sanitize/test_transition_lookup
 	@./build/sanitize/test_regex_subsets
 	@./build/sanitize/test_source_trace
