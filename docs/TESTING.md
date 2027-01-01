@@ -259,3 +259,15 @@ source replay. `tests/integration/transition_baseline.sh` accepts baseline and
 candidate compilers and compares all three examples, traces, generated files,
 verification and simulator output. `transition_extended.sh` compares a
 600-transition machine independently of the original simulator.
+
+## Example verification and diagram workflow
+
+`tests/integration/verification.sh` checks every official property, replays
+shortest witnesses in the simulator, and compares all six generated files
+against copies without verification in default and minimized modes.
+
+`make diagrams` uses Graphviz to render ten SVGs under `build/diagrams/`,
+without writing into `examples/`. Use `make DOT=/path/to/dot diagrams` to
+select another executable. `make diagram-check` tests generation, repetition,
+missing Graphviz, rendering and compiler failures, and cleanup in an isolated
+copy. It skips when the selected Graphviz executable is unavailable.

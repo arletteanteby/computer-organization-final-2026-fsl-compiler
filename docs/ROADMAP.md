@@ -33,10 +33,9 @@ design changes require discussion before implementation.
 - **Required before submission — final verification:** rerun `make check`,
   supported sanitizer tests, simulator tests and the three examples. Review
   output paths, error behavior and the professor's current instructions.
-- **Planned — diagrams and documentation:** render the DOT outputs with
-  Graphviz and visually inspect them; complete a final documentation review.
-  The earlier layout also proposed a dedicated `docs/LANGUAGE.md` reference;
-  creating one remains optional if the README and architecture are insufficient.
+- **Completed — example verification and diagrams:** the examples include
+  state-space properties, and `make diagrams` renders ten SVGs. Complete a
+  final documentation review; a dedicated `docs/LANGUAGE.md` remains optional.
 - **Required before submission — GitHub:** verify the repository is public,
   all intended commits are pushed, and the final implementation is on `main`.
   Change visibility only with explicit authorization.

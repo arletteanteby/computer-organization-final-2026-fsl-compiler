@@ -15,3 +15,5 @@ run repeat 3 { "tsrt" }
     repeat 3 { "tst" }
     repeat 3 { "trt" }
 assert final complete
+
+verify reachable complete

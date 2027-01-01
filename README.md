@@ -58,6 +58,25 @@ Combine options in either order:
 `./fslc --pretty --minimize "$example_dir/shofar.fsl"`. Use `--` before a
 source filename beginning with `-`.
 
+To view the examples' independent verification results and shortest witnesses,
+compile a copied example with `--trace`, for example:
+
+```sh
+./fslc --trace "$example_dir/shofar.fsl"
+```
+
+To render all ten example diagrams, install Graphviz and run:
+
+```sh
+make diagrams
+```
+
+The SVGs are written under `build/diagrams/{desert,shofar,maasrot}/`; Shofar
+also has a minimized diagram. Use `make DOT=/path/to/dot diagrams` to select a
+Graphviz executable. `make diagram-check` runs the optional diagram workflow
+tests, and `make clean` removes the generated files. Compilation and ordinary
+checks do not require Graphviz.
+
 ## Generated output files
 
 Files are written beside the source, using the declared `machine` name as the

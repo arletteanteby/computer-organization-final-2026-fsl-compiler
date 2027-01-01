@@ -75,3 +75,7 @@ run repeat 6 { "trlm" }
 assert final step == FINISHED && grain == 3969
 assert final kohen == 149 && levi == 441
 assert final ani == 882 && sheni == 1764
+
+verify always grain + kohen + levi <= HARVEST
+verify reachable step == FINISHED && ani == 882
+verify always step != FINISHED || grain == 3969

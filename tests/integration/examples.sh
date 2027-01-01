@@ -91,6 +91,7 @@ verify desert 6 78 'condition=PUNISHED'
 
 "$FSLC_BIN" "$tmp/shofar.fsl"
 verify shofar 9 27 'complete=true'
+grep -Fx 'after 30 steps, state machine finished successfully at state 5' "$tmp/simulator" >/dev/null
 test "$(tr -d '\n' < "$tmp/shofar.inputs")" = 'tsrttsrttsrttsttsttsttrttrttrt'
 for ext in fsm inputs map dot; do cp "$tmp/shofar.$ext" "$tmp/shofar-default.$ext"; done
 "$FSLC_BIN" --minimize "$tmp/shofar.fsl" 2> "$tmp/shofar-stats"
@@ -142,6 +143,7 @@ grep -F 'final assertion is false' "$tmp/error" >/dev/null
 
 "$FSLC_BIN" "$tmp/maasrot.fsl"
 verify maasrot 25 100 'year=6 step=FINISHED grain=3969 kohen=149 levi=441 sheni=1764 ani=882'
+grep -Fx 'after 24 steps, state machine finished successfully at state 24' "$tmp/simulator" >/dev/null
 grep -Fx '24 year=6 step=FINISHED grain=3969 kohen=149 levi=441 sheni=1764 ani=882' "$tmp/maasrot.map" >/dev/null
 test "$(tr -d '\n' < "$tmp/maasrot.inputs")" = 'trlmtrlmtrlmtrlmtrlmtrlm'
 # At every reachable state, all inputs other than the next required action

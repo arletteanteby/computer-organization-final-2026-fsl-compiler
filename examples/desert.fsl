@@ -73,3 +73,7 @@ run "hqm"
     "sidp"
 
 assert final condition == PUNISHED
+
+verify reachable condition == REPENTING
+verify reachable condition == FORGIVEN
+verify reachable condition == PUNISHED

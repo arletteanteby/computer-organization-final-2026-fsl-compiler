@@ -204,21 +204,38 @@ for mode in default minimized; do
     grep -F "finished successfully at state $state" "$tmp/sim" >/dev/null
     cmp "$tmp/hidden.saved.fsm" "$tmp/hidden.fsm"
 done
-# Exercise proposed verifications on temporary example copies, leaving the
-# official examples untouched and comparing every generated file.
+# Compare the official checks against copies without verification statements.
 mkdir "$tmp/example-base" "$tmp/example-checked"
 for name in desert shofar maasrot; do
-    cp "examples/$name.fsl" "$tmp/example-base/$name.fsl"
+    awk '!/^verify (always|reachable) /' "examples/$name.fsl" > "$tmp/example-base/$name.fsl"
     cp "examples/$name.fsl" "$tmp/example-checked/$name.fsl"
-    case "$name" in
-        desert) printf 'verify reachable condition == FORGIVEN\n' >> "$tmp/example-checked/$name.fsl" ;;
-        shofar) printf 'verify reachable complete\n' >> "$tmp/example-checked/$name.fsl" ;;
-        maasrot) printf 'verify reachable step == FINISHED && ani == 882\n' >> "$tmp/example-checked/$name.fsl" ;;
-    esac
-    "$FSLC_BIN" --minimize --pretty --highlight "$tmp/example-base/$name.fsl" 2> "$tmp/example-base/$name.err"
-    "$FSLC_BIN" --minimize --pretty --highlight --trace "$tmp/example-checked/$name.fsl" 2> "$tmp/example-checked/$name.err"
-    grep -F 'REACHABLE: PASS' "$tmp/example-checked/$name.err" >/dev/null
-    for ext in fsm inputs map dot pretty.dot highlight.dot; do cmp "$tmp/example-base/$name.$ext" "$tmp/example-checked/$name.$ext"; done
+    for mode in default minimized; do
+        if [ "$mode" = default ]; then set --; else set -- --minimize; fi
+        "$FSLC_BIN" "$@" --pretty --highlight "$tmp/example-base/$name.fsl" 2> "$tmp/example-base/$name.err"
+        "$FSLC_BIN" "$@" --pretty --highlight --trace "$tmp/example-checked/$name.fsl" 2> "$tmp/example-checked/$name.err"
+        case "$name" in
+            desert)
+                test "$(grep -c 'REACHABLE: PASS' "$tmp/example-checked/$name.err")" -eq 3
+                for witness in gi gid gp; do
+                    grep -Fx "  Witness: \"$witness\"" "$tmp/example-checked/$name.err" >/dev/null
+                done ;;
+            shofar)
+                grep -Fx '  Witness: "trt"' "$tmp/example-checked/$name.err" >/dev/null ;;
+            maasrot)
+                test "$(grep -c 'ALWAYS: PASS' "$tmp/example-checked/$name.err")" -eq 2
+                grep -Fx '  Witness: "trlmtrlmtrlmtrlmtrlmtrlm"' "$tmp/example-checked/$name.err" >/dev/null ;;
+        esac
+        for ext in fsm inputs map dot pretty.dot highlight.dot; do
+            cmp "$tmp/example-base/$name.$ext" "$tmp/example-checked/$name.$ext"
+        done
+        case "$name" in desert) witnesses='gi gid gp';; shofar) witnesses=trt;; maasrot) witnesses=trlmtrlmtrlmtrlmtrlmtrlm;; esac
+        for witness in $witnesses; do
+            awk -v s="$witness" 'BEGIN { for (i = 1; i <= length(s); i++) print substr(s, i, 1) }' > "$tmp/example-witness.inputs"
+            "$FSM_BIN" "$tmp/example-checked/$name.fsm" "$tmp/example-witness.inputs" > "$tmp/example-simulator"
+            state=$(awk -v witness="$witness" '$0 == "  Witness: \"" witness "\"" { getline; print $2 }' "$tmp/example-checked/$name.err")
+            grep -F "finished successfully at state $state" "$tmp/example-simulator" >/dev/null
+        done
+    done
 done
 # Invalid syntax, non-Boolean properties and final-without-run remain errors.
 for source in 'verify reachable' 'verify reachable 2' 'verify always 3' 'assert perhaps true' 'assert final true' 'assert reachable true' 'assert always true' 'verify final true' 'verify'; do

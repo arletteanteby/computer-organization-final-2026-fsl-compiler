@@ -24,7 +24,8 @@ verify_path() {
         for (i=2;i<=n;i++) if (val[from,i] != val[to,i]) need++;
         next
       }
-      /^  [A-Za-z_][A-Za-z_0-9]*: / {
+      /^Final state: / { if (step && found != need) exit 1; step=0; next }
+      /^  [A-Za-z_][A-Za-z_0-9]*: / && step {
         reg=$1; sub(/:$/, "", reg); indexreg=0;
         for (i=2;i<=n;i++) if (name[i]==reg) indexreg=i;
         if (!indexreg || $2!=val[from,indexreg] || $3!="->" || $4!=val[to,indexreg] || seen[step,indexreg]++) exit 1;

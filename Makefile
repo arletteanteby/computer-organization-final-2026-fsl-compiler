@@ -3,6 +3,7 @@ CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -g
 FSM_DIR ?= ../fsm
 FSM_BIN ?= $(FSM_DIR)/fsm
+DOT ?= dot
 MAX_TRANSITIONS ?= 100
 
 # Validate before using the value in shell commands or a C preprocessor flag.
@@ -25,7 +26,7 @@ $(CONFIG_STAMP):
 	@rm -f build/config/limit-* $(ALL_BINARIES)
 	@touch $@
 
-.PHONY: all clean test test-sanitize debug sanitize check simulator-check
+.PHONY: all clean test test-sanitize debug sanitize check simulator-check diagrams diagram-check
 
 all: fslc
 
@@ -239,6 +240,12 @@ simulator-check: fslc build/test/generate_turnstile build/test/fslc_fault
 	@FSM_BIN="$(FSM_BIN)" sh tests/integration/transition_lookup.sh
 
 check: test simulator-check
+
+diagrams: fslc
+	@DOT="$(DOT)" FSLC_BIN="./fslc" sh tools/generate_diagrams.sh
+
+diagram-check:
+	@DOT="$(DOT)" sh tests/integration/diagrams.sh
 
 clean:
 	rm -rf build fslc fslc.dSYM
